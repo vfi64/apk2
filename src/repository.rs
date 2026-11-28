@@ -6,6 +6,8 @@ use std::os::unix::fs::OpenOptionsExt;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 
+use crate::blob_batch::BlobBatch;
+
 pub struct Git<'a> {
     directory: &'a Path,
 }
@@ -191,6 +193,7 @@ impl<'a> Git<'a> {
             "ls-tree",
         )?;
         // Read blobs directly so checkout filters cannot change the tested bytes.
+        let mut batch = BlobBatch::start(&mut self.command())?;
         for entry in listing
             .split(|byte| *byte == 0)
             .filter(|entry| !entry.is_empty())
@@ -217,18 +220,16 @@ impl<'a> Git<'a> {
                 .next()
                 .ok_or_else(|| io::Error::other("missing Git blob ID"))?;
             let blob = object_id(blob)?;
-            let contents =
-                self.output(self.command().args(["cat-file", "blob", &blob]), "cat-file")?;
             let destination = checkout.join(path);
             fs::create_dir_all(destination.parent().expect("path is below checkout"))?;
-            OpenOptions::new()
+            let mut file = OpenOptions::new()
                 .write(true)
                 .create_new(true)
                 .mode(permissions)
-                .open(destination)?
-                .write_all(&contents)?;
+                .open(destination)?;
+            batch.copy_blob(&blob, &mut file)?;
         }
-        Ok(())
+        batch.finish()
     }
 }
 

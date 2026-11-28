@@ -1,4 +1,5 @@
 use std::fs;
+use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -40,6 +41,12 @@ impl Repo {
     }
 
     fn gate(&self, cwd: &Path, identity: &str, paths: &[&str], checker: &str) -> Output {
+        self.gate_command(cwd, identity, paths, checker)
+            .output()
+            .unwrap()
+    }
+
+    fn gate_command(&self, cwd: &Path, identity: &str, paths: &[&str], checker: &str) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_apk2"));
         command.current_dir(cwd).args([
             "gate",
@@ -53,10 +60,8 @@ impl Repo {
         for path in paths {
             command.args(["--path", path]);
         }
+        command.args(["--", "/bin/sh", "-c", checker]);
         command
-            .args(["--", "/bin/sh", "-c", checker])
-            .output()
-            .unwrap()
     }
 
     fn propose(&self, name: &str, message: &str, checker: &str) -> Output {
@@ -98,6 +103,92 @@ impl Repo {
                 "refs/apk2/proposals/",
             ],
         )
+    }
+}
+
+fn git_trace(repo: &Repo, mut command: Command, batch_fault: &str) -> Command {
+    let shim_dir = repo.root.join("git-shim");
+    fs::create_dir(&shim_dir).unwrap();
+    let shim = shim_dir.join("git");
+    fs::write(
+        &shim,
+        r#"#!/bin/sh
+if test "$1" = cat-file; then
+    printf '%s\n' "$2" >> "$APK2_TEST_GIT_TRACE"
+    if test "$2" = --batch; then
+        case "$APK2_TEST_BATCH_FAULT" in
+            truncated)
+                IFS= read -r oid
+                printf '%s blob 5\nxy' "$oid"
+                exit 0
+                ;;
+            failed-exit)
+                "$APK2_TEST_REAL_GIT" "$@"
+                exit 9
+                ;;
+        esac
+    fi
+fi
+exec "$APK2_TEST_REAL_GIT" "$@"
+"#,
+    )
+    .unwrap();
+    fs::set_permissions(&shim, fs::Permissions::from_mode(0o700)).unwrap();
+    let real_git = Command::new("/bin/sh")
+        .args(["-c", "command -v git"])
+        .output()
+        .unwrap();
+    assert!(real_git.status.success());
+    let real_git = String::from_utf8(real_git.stdout).unwrap();
+    let old_path = std::env::var_os("PATH").unwrap();
+    let mut executable_path = vec![shim_dir];
+    executable_path.extend(std::env::split_paths(&old_path));
+    command
+        .env("PATH", std::env::join_paths(executable_path).unwrap())
+        .env("APK2_TEST_REAL_GIT", real_git.trim())
+        .env("APK2_TEST_GIT_TRACE", repo.root.join("git-trace"))
+        .env("APK2_TEST_BATCH_FAULT", batch_fault);
+    command
+}
+
+#[test]
+fn reads_binary_empty_and_executable_blobs_in_one_git_process() {
+    let repo = Repo::new();
+    let bytes = [0, 10, 255, 13].repeat(64 * 1024);
+    fs::write(repo.root.join("binary-a"), &bytes).unwrap();
+    fs::write(repo.root.join("binary-b"), &bytes).unwrap();
+    fs::write(repo.root.join("empty"), []).unwrap();
+    fs::write(repo.root.join("executable"), "#!/bin/sh\nexit 0\n").unwrap();
+    fs::set_permissions(
+        repo.root.join("executable"),
+        fs::Permissions::from_mode(0o755),
+    )
+    .unwrap();
+    let mut command = repo.gate_command(
+        &repo.root, "github.com/vfi64/apk2", &["binary-a", "binary-b", "empty", "executable"],
+        "cmp binary-a binary-b && cmp binary-a \"$1\" && test ! -s empty && test -f empty && ./executable",
+    );
+    command.arg("checker").arg(repo.root.join("binary-a"));
+    outcome(git_trace(&repo, command, "").output().unwrap(), 0, "PASS");
+    assert_eq!(
+        fs::read_to_string(repo.root.join("git-trace")).unwrap(),
+        "--batch\n"
+    );
+}
+
+#[test]
+fn fails_before_running_checker_when_batch_is_truncated_or_exits_unsuccessfully() {
+    for (fault, diagnostic) in [("truncated", "truncated"), ("failed-exit", "exited")] {
+        let repo = Repo::new();
+        let command =
+            repo.gate_command(&repo.root, "github.com/vfi64/apk2", &["selected"], "exit 1");
+        let result = git_trace(&repo, command, fault).output().unwrap();
+        let stderr = String::from_utf8_lossy(&result.stderr).into_owned();
+        outcome(result, 2, "ERROR");
+        assert!(
+            stderr.contains("git cat-file") && stderr.contains(diagnostic),
+            "{stderr}"
+        );
     }
 }
 

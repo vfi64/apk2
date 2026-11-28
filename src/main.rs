@@ -1,3 +1,4 @@
+mod blob_batch;
 mod gate;
 mod proposal;
 mod repository;
