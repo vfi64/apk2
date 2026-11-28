@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="apk2 checks the exact Git snapshot behind a local commit proposal. Learn why it grew out of Agentic Project Kit and install the Rust CLI.">
+  <title>apk2 · Checked commit proposals</title>
+  <link rel="stylesheet" href="site.css">
+</head>
+<body id="top">
+  <a class="skip" href="#main">Skip to content</a>
+  <header class="masthead">
+    <div class="wrap">
+      <a class="wordmark" href="#top">apk<span>2</span></a>
+      <nav aria-label="Main">
+        <a href="#origins">Why apk2</a>
+        <a href="#workflows">Workflows</a>
+        <a href="#comparison">Compare</a>
+        <a href="#start">Quickstart</a>
+        <a href="https://github.com/vfi64/apk2">GitHub</a>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <section class="hero" aria-labelledby="title">
+      <div class="wrap hero-grid">
+        <div>
+          <p class="eyebrow">A local tool for Git repositories</p>
+          <h1 id="title">The commit comes from the tree you tested.</h1>
+          <p class="lead">apk2 builds a Git snapshot from your selected changes, runs your checker on that snapshot, and creates a local commit proposal from the same tree when the check passes.</p>
+          <div class="actions">
+            <a class="button primary" href="https://github.com/vfi64/apk2/releases/tag/v0.1.0">Download v0.1.0</a>
+            <a class="button secondary" href="#workflows">See how it works</a>
+          </div>
+          <p class="platforms">macOS on Apple Silicon · Linux on x86-64 · Git required</p>
+        </div>
+        <figure class="receipt">
+          <figcaption>Verified in the digital-embryo pilot</figcaption>
+          <dl>
+            <div><dt>Local proposal tree</dt><dd>3ca6535</dd></div>
+            <div><dt>GitHub PR tree</dt><dd>3ca6535</dd></div>
+            <div><dt>Merged tree on main</dt><dd>3ca6535</dd></div>
+          </dl>
+          <a href="https://github.com/vfi64/digital-embryo/pull/5">View the merged pilot PR</a>
+        </figure>
+      </div>
+    </section>
+
+    <section class="wrap section" id="origins" aria-labelledby="origins-title">
+      <p class="eyebrow">Origins</p>
+      <h2 id="origins-title">Why we built apk2</h2>
+      <p class="intro">Agentic Project Kit grew by solving real problems in long-running projects. It made rules, decisions, handoffs, and release evidence inspectable. Using the Kit to develop itself also exposed how much context and maintenance a routine change could require.</p>
+      <div class="reason-grid">
+        <article class="reason">
+          <strong>198</strong>
+          <h3>Handoff refreshes</h3>
+          <p>The historical inventory counted 198 handoff-refresh commit subjects from October 1 through November 4, 2026. Keeping generated views current required recurring repository work.</p>
+        </article>
+        <article class="reason">
+          <strong>≈218,000</strong>
+          <h3>Estimated startup tokens</h3>
+          <p>Nine required readings totalled 871,866 bytes. The planning baseline estimated their size at roughly 218,000 tokens using a four-units-per-token rule of thumb.</p>
+        </article>
+        <article class="reason">
+          <strong>275</strong>
+          <h3>Commands in the inventory</h3>
+          <p>131 were diagnostic. The inventory made the navigation and maintenance cost of a broad command surface visible.</p>
+        </article>
+      </div>
+      <p class="caption">Historical Kit self-hosting observations from the apk2 design review. These counts and estimates describe that baseline. Actual token savings for apk2 have yet to be measured.</p>
+      <div class="finding">
+        <h3>A green check could cover the wrong files</h3>
+        <p>In a reproduced failure, a changed file depended on a new file that was outside the commit selection. Tests passed in the working tree because the dependency was present there. The isolated snapshot failed. That difference became the central requirement for apk2. <a href="https://github.com/vfi64/apk2/blob/f6bab15add3b57ecc651e8bc4a0034b0c0596f94/tests/test_acceptance_contracts.py">Read the acceptance test</a>.</p>
+      </div>
+    </section>
+
+    <section class="band" id="workflows" aria-labelledby="workflows-title">
+      <div class="wrap section">
+        <p class="eyebrow">Workflows</p>
+        <h2 id="workflows-title">Project governance and the checked proposal</h2>
+        <div class="diagrams">
+          <figure class="diagram">
+            <figcaption><strong>Agentic Project Kit</strong><span>A typical governed project workflow</span></figcaption>
+            <ol class="flow">
+              <li><b>Set project direction</b><span>Store rules and accepted decisions in the repo</span></li>
+              <li><b>Implement a change</b><span>Run configured tests and Kit checks</span></li>
+              <li><b>Review and integrate</b><span>The owner decides on the PR or release</span></li>
+              <li><b>Continue the work</b><span>Generate and validate the next-session context</span></li>
+            </ol>
+          </figure>
+          <figure class="diagram apk">
+            <figcaption><strong>apk2 v0.1.0</strong><span>The local commit-proposal workflow</span></figcaption>
+            <ol class="flow">
+              <li><b>Choose a base and paths</b><span>Build a candidate tree with a temporary index</span></li>
+              <li><b>Check the candidate tree</b><span>Run the checker in a separate directory</span></li>
+              <li><b>Create the proposal</b><span>A pass creates a local commit from that exact tree</span></li>
+              <li><b>Review and transfer</b><span>The owner decides whether to take it to GitHub</span></li>
+            </ol>
+            <p class="stop">If the checker rejects the tree, apk2 creates no proposal.</p>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="wrap section" id="comparison" aria-labelledby="comparison-title">
+      <p class="eyebrow">Comparison</p>
+      <h2 id="comparison-title">What each tool covers</h2>
+      <div class="table-scroll" role="region" aria-label="Kit and apk2 comparison" tabindex="0">
+        <table>
+          <thead><tr><th scope="col">Area</th><th scope="col">Agentic Project Kit</th><th scope="col">apk2 v0.1.0</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Purpose</th><td>Govern a project across tasks, reviews, handoffs, and releases.</td><td>Check and create a local proposal for a selected change.</td></tr>
+            <tr><th scope="row">Project context</th><td>Repository rules, project state, and validated handoff packages.</td><td>The caller supplies the expected repository, base commit, paths, and checker.</td></tr>
+            <tr><th scope="row">Tested content</th><td>Defined by the selected workflow and its configured gates.</td><td>A temporary index builds the candidate. The checker and proposal use the same tree ID.</td></tr>
+            <tr><th scope="row">Existing staging</th><td>Commit behaviour depends on the selected workflow.</td><td>Unselected staged changes stay in the real index and outside the proposal.</td></tr>
+            <tr><th scope="row">GitHub</th><td>Governed PR and release workflows support the owner's decisions.</td><td>Local proposal only. Transfer, CI, and merge follow the target repo's process.</td></tr>
+            <tr><th scope="row">Install</th><td>Python package with Git for Git-backed workflows.</td><td>Rust binary with Git. Current binaries target ARM64 macOS and x86-64 Linux.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="caption">Isolated Git operations can achieve the same snapshot protection. apk2 packages the steps into one repeatable command. <a href="https://vfi64.github.io/agentic-project-kit/">Explore Agentic Project Kit</a>.</p>
+    </section>
+
+    <section class="wrap section quickstart" id="start" aria-labelledby="start-title">
+      <div>
+        <p class="eyebrow">Quickstart</p>
+        <h2 id="start-title">Try a proposal in a fresh repo</h2>
+        <p>Download the archive for your system, verify the checksum, and unpack it. Set <code>APK2</code> to the absolute path of the extracted executable. The example uses a disposable repository and a local checker.</p>
+        <ul class="downloads">
+          <li><a href="https://github.com/vfi64/apk2/releases/download/v0.1.0/apk2-v0.1.0-macOS-ARM64.tar.gz">macOS · Apple Silicon</a></li>
+          <li><a href="https://github.com/vfi64/apk2/releases/download/v0.1.0/apk2-v0.1.0-Linux-X64.tar.gz">Linux · x86-64</a></li>
+          <li><a href="https://github.com/vfi64/apk2/releases/download/v0.1.0/SHA256SUMS">SHA-256 checksums</a></li>
+          <li><a href="https://github.com/vfi64/apk2/releases/download/v0.1.0/INSTALL.md">Installation guide</a></li>
+        </ul>
+        <p>Expect <code>PASS</code> and <code>DONE</code>. Repeating the last invocation with identical inputs checks the candidate again and returns <code>NOOP</code>.</p>
+      </div>
+      <pre tabindex="0"><code>cd "$(mktemp -d)"
+git init -q -b main
+git remote add origin https://github.com/example/apk2-demo.git
+printf 'before\n' &gt; example.txt
+git add -- example.txt
+git config --local user.name Demo
+git config --local user.email demo@example.invalid
+git -c commit.gpgsign=false -c core.hooksPath=/dev/null commit -qm base
+printf 'after\n' &gt; example.txt
+
+"$APK2" propose --root "$PWD" \
+    --identity github.com/example/apk2-demo \
+    --base "$(git rev-parse HEAD)" \
+    --source-ref refs/heads/main --proposal demo \
+    --message "Check selected file" --path example.txt \
+    -- /bin/sh -c 'test "$(cat example.txt)" = after'</code></pre>
+    </section>
+
+    <section class="wrap section evidence" id="evidence" aria-labelledby="evidence-title">
+      <div>
+        <p class="eyebrow">Evidence</p>
+        <h2 id="evidence-title">What has been tested</h2>
+        <p>In <code>digital-embryo</code>, the new regression test alone was rejected. With the fix selected, the local proposal, PR, and final merge all had the same Git tree. A separately staged README stayed outside the proposal. The target repository's CI passed after the merge.</p>
+        <p><a href="https://github.com/vfi64/digital-embryo/pull/5">Pilot PR</a> · <a href="https://github.com/vfi64/digital-embryo/actions/runs/46165976556">Pilot CI on main</a> · <a href="https://github.com/vfi64/apk2/actions/runs/46165030939">apk2 release build</a></p>
+      </div>
+      <div>
+        <p class="eyebrow">Current scope</p>
+        <h2>Where the guarantees end</h2>
+        <ul>
+          <li>Use a trusted repository and checker. The temporary directory provides file separation; operating-system sandboxing requires separate setup.</li>
+          <li>The candidate tree supports regular files, including executables. Symlinks and submodules are rejected.</li>
+          <li>GitHub permissions and branch protection belong to the target repository. Separate agent credentials and the server-side owner boundary have yet to be validated for this pilot.</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+  <footer class="wrap footer"><a href="https://github.com/vfi64/apk2">apk2 on GitHub</a><a href="https://github.com/vfi64/apk2/blob/main/LICENSE">Apache 2.0</a><a href="#top">Back to top</a></footer>
+</body>
+</html>
