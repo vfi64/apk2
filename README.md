@@ -100,7 +100,7 @@ the same observations, including tests that fail against a deliberately defectiv
 implementation. The two small reference predicates make the expected decision
 rules executable without defining a public CLI or a persistent data schema.
 
-The owner-decision example proposes a clarification to specification version 3.
+The owner-decision example proposes a clarification to [specification version 3](docs/plan/VERFASSUNG_FASSUNG_3.md).
 A decision explicitly granted during an open task may be carried on its work
 branch. Its authority comes from an independently verifiable owner grant. The
 main branch records integrated project decisions. A self-authored note supplies
