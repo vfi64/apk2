@@ -72,6 +72,7 @@ class Chrome:
         self.process = subprocess.Popen(
             ["/bin/sh", "-c", 'exec "$@" 3<&0 4>&1', "chrome", executable,
              "--headless", "--disable-gpu", "--no-first-run", "--disable-dev-shm-usage",
+             "--hide-scrollbars",
              "--remote-debugging-pipe", f"--user-data-dir={profile}", "about:blank"],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
         )
@@ -125,12 +126,20 @@ class Chrome:
         raise RuntimeError("Website or stylesheet failed to load")
 
     def close(self):
-        self.process.terminate()
+        self.session = None
+        try:
+            self.call("Browser.close")
+        except (BrokenPipeError, RuntimeError, TimeoutError):
+            if self.process.poll() is None:
+                self.process.terminate()
         try:
             self.process.wait(timeout=5)
         except subprocess.TimeoutExpired:
             self.process.kill()
             self.process.wait()
+        finally:
+            self.process.stdin.close()
+            self.process.stdout.close()
 
 
 def main():
@@ -157,8 +166,10 @@ def main():
                              deviceScaleFactor=1, mobile=False)
                 result = browser.evaluate(f"{CHECK_LAYOUT}({json.dumps(variant)})")
                 found = tuple(figure["id"] for figure in result["figures"])
-                if result["width"] != width or found != FIGURES:
-                    result["problems"].append(f"Unexpected viewport or figure order: {found}")
+                if result["width"] != width:
+                    result["problems"].append(f"Expected {width} CSS px, got {result['width']}")
+                if found != FIGURES:
+                    result["problems"].append(f"Unexpected figure order: {found}")
                 if result["problems"]:
                     raise SystemExit("\n".join(f"{variant}: {issue}" for issue in result["problems"]))
                 print(f"{width} px: {len(found)} sketches, {result['labels']} labels fit")
