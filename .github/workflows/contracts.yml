@@ -22,6 +22,14 @@ jobs:
           python-version: '3.11'
       - name: Run local Git contract examples
         run: python -B -m unittest discover -s tests -v
+      - name: Check website diagrams and capture review artifacts
+        run: python -B tools/check_sketch_layout.py --artifacts "$RUNNER_TEMP/apk2-sketches"
+      - name: Upload diagram screenshots and A4 PDF
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apk2-website-sketches
+          path: ${{ runner.temp }}/apk2-sketches/
+          if-no-files-found: error
 
   rust-gate:
     runs-on: ${{ matrix.os }}

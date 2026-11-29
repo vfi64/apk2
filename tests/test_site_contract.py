@@ -136,7 +136,8 @@ class SiteContractTests(unittest.TestCase):
         )
 
     def test_architecture_figures_are_accessible(self):
-        graphics = list(self.page.descendants("svg"))
+        graphics = [svg for figure in self.page.descendants("figure")
+                    for svg in figure.descendants("svg")]
         self.assertGreaterEqual(len(graphics), 6)
         for graphic in graphics:
             with self.subTest(title=next(graphic.descendants("title"), graphic).text()):
@@ -161,14 +162,76 @@ class SiteContractTests(unittest.TestCase):
                          [str(number) for number in range(1, 15)])
         self.assertEqual([list(row.descendants("td"))[-1].text() for row in rows], STATUSES)
 
+    def test_sketch_variants_share_labels_and_descriptions(self):
+        figures = [node for node in self.page.descendants("figure")
+                   if "sketch" in node.attrs.get("class", "").split()]
+        self.assertEqual(len(figures), 7)
+        for figure in figures:
+            with self.subTest(figure=figure.attrs["id"]):
+                graphics = list(figure.descendants("svg"))
+                self.assertEqual(len(graphics), 2)
+                variants = {svg.attrs.get("data-variant"): svg for svg in graphics}
+                self.assertEqual(set(variants), {"wide", "narrow"})
+                for variant, width in (("wide", 960), ("narrow", 360)):
+                    viewbox = variants[variant].attrs["viewbox"].split()
+                    self.assertEqual(int(viewbox[2]), width)
+                    height = int(viewbox[3])
+                    if variant == "wide":
+                        self.assertLess(height, width)
+                    else:
+                        self.assertGreater(height, width)
+                self.assertEqual(
+                    sorted(label.text() for label in variants["wide"].descendants("text")),
+                    sorted(label.text() for label in variants["narrow"].descendants("text")),
+                )
+                self.assertEqual(len(list(figure.descendants("figcaption"))), 1)
+                self.assertEqual(len(list(figure.descendants("details"))), 1)
+
+    def test_status_marks_are_shapes(self):
+        for label in self.page.descendants("text"):
+            self.assertFalse(set("●◐○").intersection(label.text()))
+        marks = [group for group in self.page.descendants("g")
+                 if "status" in group.attrs.get("class", "").split()]
+        self.assertGreater(len(marks), 3)
+        self.assertEqual({mark.attrs.get("data-status") for mark in marks},
+                         {"exists", "partial", "planned"})
+        for mark in marks:
+            self.assertTrue(next(mark.descendants("title")).text().strip())
+            radius = int(next(mark.descendants("circle")).attrs["r"])
+            self.assertGreaterEqual(radius, 6)
+            if mark.attrs["data-status"] == "partial":
+                self.assertTrue(list(mark.descendants("path")))
+
+    def test_source_checkout_warning(self):
+        self.assertNotIn("apk2 leaves the source checkout and index intact", self.page.text())
+        self.assertIn("does not detect", self.ids["s1"].text())
+        self.assertIn("The checker can write to the source checkout; v0.1.0 does not detect it.",
+                      self.ids["limits"].text())
+
+    def test_print_shows_the_wide_sketches(self):
+        stylesheet = PAGE.with_name("site.css").read_text(encoding="utf-8")
+        self.assertNotRegex(stylesheet, r"max-width:\s*25\.5rem")
+        print_rules = stylesheet.split("@media print", 1)
+        self.assertEqual(len(print_rules), 2)
+        self.assertRegex(print_rules[1], r'\[data-variant="narrow"\]\s*\{\s*display:\s*none')
+        self.assertRegex(print_rules[1], r"break-inside:\s*avoid")
+
     def test_target_components_have_exact_status(self):
-        self.assertIn("target-components", self.ids)
-        target = self.ids["target-components"]
-        observed = {}
-        for element in target.descendants():
-            if "data-component" in element.attrs:
-                name = element.attrs["data-component"]
-                self.assertNotIn(name, observed)
-                observed[name] = element.attrs.get("data-status")
-        expected = {name: state for state, names in TARGET.items() for name in names}
-        self.assertEqual(observed, expected)
+        self.assertIn("s5", self.ids)
+        target = self.ids["s5"]
+        variants = {svg.attrs.get("data-variant"): svg for svg in target.descendants("svg")}
+        self.assertEqual(set(variants), {"wide", "narrow"})
+        key = {"exists in v0.1.0": "exists", "partial in v0.1.0": "partial",
+               "planned": "planned"}
+        expected = {name: key[state] for state, names in TARGET.items() for name in names}
+        for variant, svg in variants.items():
+            with self.subTest(variant=variant):
+                observed = {}
+                for element in svg.descendants():
+                    if "data-component" in element.attrs:
+                        name = element.attrs["data-component"]
+                        self.assertNotIn(name, observed)
+                        mark = next(group for group in element.descendants("g")
+                                    if group.attrs.get("class") == "status")
+                        observed[name] = mark.attrs.get("data-status")
+                self.assertEqual(observed, expected)
