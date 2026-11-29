@@ -1,5 +1,7 @@
 # apk2 acceptance examples
 
+[Project website](https://vfi64.github.io/apk2/) · [Downloads](https://github.com/vfi64/apk2/releases/tag/v0.1.0)
+
 This repository contains the first Rust implementation of the local candidate
 gate and proposal workflow, plus eleven Python reference examples. Both test
 suites use disposable local Git repositories.
