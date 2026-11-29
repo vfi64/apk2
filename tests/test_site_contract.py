@@ -1,5 +1,6 @@
 """Public website contract for apk2."""
 
+import hashlib
 from html.parser import HTMLParser
 from pathlib import Path
 import re
@@ -127,9 +128,11 @@ class SiteContractTests(unittest.TestCase):
                     )
         self.assertFalse(list(self.page.descendants("script")))
         self.assertFalse(list(self.page.descendants("style")))
+        version = hashlib.sha256(PAGE.with_name("site.css").read_bytes()).hexdigest()
         self.assertEqual(
             [node.attrs for node in self.page.descendants("link")],
-            [{"rel": "stylesheet", "href": "site.css"}],
+            [{"rel": "stylesheet", "href": f"site.css?v={version}"}],
+            "Update the stylesheet URL when its contents change to prevent stale browser caches.",
         )
 
     def test_architecture_figures_are_accessible(self):
