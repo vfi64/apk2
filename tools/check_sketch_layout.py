@@ -23,6 +23,22 @@ CHECK_LAYOUT = r"""
   let labels = 0;
   const root = document.documentElement;
   if (root.scrollWidth > root.clientWidth) problems.push("document overflows viewport");
+  function contains(outer, inner, inset = 0) {
+    return inner.x >= outer.x + inset && inner.y >= outer.y + inset &&
+      inner.x + inner.width <= outer.x + outer.width - inset &&
+      inner.y + inner.height <= outer.y + outer.height - inset;
+  }
+  function overlaps(a, b) {
+    return a.x < b.x + b.width && b.x < a.x + a.width &&
+      a.y < b.y + b.height && b.y < a.y + a.height;
+  }
+  function onBorder(point, rect) {
+    const inX = point.x >= rect.x && point.x <= rect.x + rect.width;
+    const inY = point.y >= rect.y && point.y <= rect.y + rect.height;
+    const near = (a, b) => Math.abs(a - b) < 0.5;
+    return (inX && (near(point.y, rect.y) || near(point.y, rect.y + rect.height))) ||
+      (inY && (near(point.x, rect.x) || near(point.x, rect.x + rect.width)));
+  }
   for (const figure of document.querySelectorAll("figure.sketch")) {
     const visible = [...figure.querySelectorAll("svg[data-variant]")]
       .filter(svg => getComputedStyle(svg).display !== "none");
@@ -32,25 +48,53 @@ CHECK_LAYOUT = r"""
     }
     const svg = visible[0];
     const minimum = variant === "wide" ? 13 : 12;
-    for (const text of svg.querySelectorAll("text")) {
+    const boxes = [...svg.querySelectorAll("g.box > rect")];
+    const texts = [...svg.querySelectorAll("text")];
+    for (const box of boxes) {
+      for (let group = box.parentElement.parentElement; group !== svg; group = group.parentElement) {
+        if (!group.matches("g.frame")) continue;
+        const frame = group.querySelector(":scope > rect");
+        if (!frame || !contains(frame.getBBox(), box.getBBox())) {
+          problems.push(figure.id + ": box outside frame: " +
+            box.parentElement.querySelector("text").textContent);
+        }
+      }
+    }
+    const nodes = new Map([...svg.querySelectorAll("g[data-node]")].map(group =>
+      [group.dataset.node, group.querySelector(":scope > rect").getBBox()]));
+    for (const edge of svg.querySelectorAll("g.edge")) {
+      const path = edge.querySelector("path");
+      const source = nodes.get(edge.dataset.from);
+      const target = nodes.get(edge.dataset.to);
+      if (!source || !target || !onBorder(path.getPointAtLength(0), source) ||
+          !onBorder(path.getPointAtLength(path.getTotalLength()), target)) {
+        problems.push(figure.id + ": arrow misses " + edge.dataset.from + " → " + edge.dataset.to);
+      }
+    }
+    const textBounds = new Map(texts.map(text => [text, text.getBBox()]));
+    for (const text of texts) {
       labels++;
       const message = figure.id + ": " + text.textContent;
-      const box = text.closest("g.box")?.querySelector("rect");
-      if (!box) {
-        problems.push(message + " has no box");
-        continue;
-      }
-      const bounds = text.getBBox();
-      const frame = box.getBBox();
-      const inset = 8;
-      if (bounds.x < frame.x + inset || bounds.y < frame.y + inset ||
-          bounds.x + bounds.width > frame.x + frame.width - inset ||
-          bounds.y + bounds.height > frame.y + frame.height - inset) {
-        problems.push(message + " crosses its padded box: " +
-          JSON.stringify([bounds.x, bounds.y, bounds.width, bounds.height]));
-      }
-      if (text.classList.contains("body") || text.classList.contains("mono")) {
-        if (text.querySelectorAll("tspan").length > 2) problems.push(message + " exceeds two body lines");
+      const bounds = textBounds.get(text);
+      if (text.classList.contains("edge-label")) {
+        if (!contains(svg.viewBox.baseVal, bounds)) problems.push(message + " crosses SVG border");
+        if (boxes.some(box => overlaps(bounds, box.getBBox()))) {
+          problems.push(message + " overlaps a box");
+        }
+        if (texts.some(other => other !== text && overlaps(bounds, textBounds.get(other)))) {
+          problems.push(message + " overlaps a label");
+        }
+      } else {
+        const box = text.closest("g.box")?.querySelector("rect");
+        if (!box) {
+          problems.push(message + " has no box");
+        } else if (!contains(box.getBBox(), bounds, 8)) {
+          problems.push(message + " crosses its padded box: " +
+            JSON.stringify([bounds.x, bounds.y, bounds.width, bounds.height]));
+        }
+        if (text.classList.contains("body") || text.classList.contains("mono")) {
+          if (text.querySelectorAll("tspan").length > 2) problems.push(message + " exceeds two body lines");
+        }
       }
       const ctm = text.getScreenCTM();
       const size = parseFloat(getComputedStyle(text).fontSize) * Math.hypot(ctm.a, ctm.b);

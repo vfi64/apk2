@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="apk2 is built for software development with LLM agents. Its first building block, checked commit proposals, uses the exact Git tree that passed your checker.">
   <title>apk2 · Checked commit proposals for LLM agents</title>
-  <link rel="stylesheet" href="site.css?v=daedfd0b0a262317fdd0765d23f8ce3f9dde9e6fbd07a856ee1cf260a27ed430">
+  <link rel="stylesheet" href="site.css?v=4ce3ecff31a67ca31a9b1ac33701411e3fec2182151ea488085dad9cf82d79bd">
 </head>
 <body id="top">
   <a class="skip" href="#main">Skip to content</a>
@@ -112,79 +112,66 @@
         <li><span class="sample outside" aria-hidden="true"></span> Warning colour · outside apk2 or unprotected</li>
       </ul>
       <figure class="sketch" id="s1">
-        <svg xmlns="http://www.w3.org/2000/svg" data-variant="wide" viewBox="0 0 960 736" role="img" aria-label="System context and trust boundaries">
+        <svg xmlns="http://www.w3.org/2000/svg" data-variant="wide" viewBox="0 0 960 792" role="img" aria-label="System context and trust boundaries">
           <title>System context and trust boundaries</title>
           <desc>The agent invokes apk2 locally. The owner reviews and transfers the proposal. Owner credentials allow a bypass. The checker can write to the source checkout. v0.1.0 does not detect this.</desc>
           <defs>
             <marker id="s1-wide-ink" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path class="tip ink" d="M0 0 12 6 0 12z"/></marker>
             <marker id="s1-wide-warn" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path class="tip warn" d="M0 0 12 6 0 12z"/></marker>
           </defs>
-          <rect class="frame guarantee" x="248" y="152" width="432" height="152" rx="12"/>
-          <rect class="frame trusted" x="248" y="320" width="432" height="160" rx="12"/>
-          <path class="connector dashed" d="M16 120 H8 V608 H16" marker-end="url(#s1-wide-ink)"/>
-          <path class="connector dashed" d="M120 88 V64 H832 V88" marker-end="url(#s1-wide-ink)"/>
-          <path class="connector dashed" d="M464 576 V568 H240 V364 H264" marker-end="url(#s1-wide-ink)"/>
-          <path class="connector " d="M224 208 H240 V116 H264" marker-end="url(#s1-wide-ink)"/>
-          <path class="connector " d="M464 144 V160" marker-end="url(#s1-wide-ink)"/>
-          <path class="connector " d="M464 216 V232" marker-end="url(#s1-wide-ink)"/>
-          <path class="connector " d="M464 296 V328" marker-end="url(#s1-wide-ink)"/>
-          <path class="connector " d="M464 400 V408" marker-end="url(#s1-wide-ink)"/>
-          <path class="connector dashed warning" d="M464 472 V488" marker-end="url(#s1-wide-warn)"/>
-          <path class="connector dashed" d="M728 192 V160" marker-end="url(#s1-wide-ink)"/>
-          <path class="connector dashed warning" d="M224 224 H240 V564 H832 V424" marker-end="url(#s1-wide-warn)"/>
-          <g class="box "><rect x="16" y="16" width="928" height="40" rx="8"/><text class="heading"><tspan x="28" y="39">S1 · System context and trust boundaries</tspan></text></g>
-          <g class="box "><rect x="16" y="88" width="208" height="64" rx="8"/><text class="heading"><tspan x="28" y="111">Owner</tspan></text><text class="body"><tspan x="28" y="130">Architect</tspan></text></g>
-          <g class="box "><rect x="16" y="176" width="208" height="64" rx="8"/><text class="heading"><tspan x="28" y="199">LLM agent</tspan></text><text class="body"><tspan x="28" y="218">Codex, Claude Code</tspan></text></g>
-          <g class="box mono"><rect x="264" y="88" width="400" height="56" rx="8"/><text class="heading"><tspan x="276" y="111">apk2 CLI</tspan></text><text class="mono"><tspan x="276" y="130">gate::resolve / proposal::run</tspan></text></g>
-          <g class="box guarantee"><rect x="264" y="160" width="400" height="56" rx="8"/><text class="heading"><tspan x="276" y="183">Checked tree = proposal tree</tspan></text></g>
-          <g class="box guarantee"><rect x="264" y="232" width="400" height="64" rx="8"/><text class="heading"><tspan x="276" y="255">apk2 writes only Git objects and </tspan><tspan x="276" y="273">refs/apk2/proposals/*</tspan></text></g>
-          <g class="box trusted"><rect x="264" y="328" width="400" height="72" rx="8"/><text class="heading"><tspan x="276" y="351">Trusted input · local Git repository</tspan></text><text class="body"><tspan x="276" y="370">Working tree, real index, branches, objects and </tspan><tspan x="276" y="388">proposal ref</tspan></text></g>
-          <g class="box trusted"><rect x="264" y="408" width="400" height="64" rx="8"/><text class="heading"><tspan x="276" y="431">Trusted input · checker</tspan></text><text class="body"><tspan x="276" y="450">gate::check runs it inside the candidate copy.</tspan></text></g>
-          <g class="box warning"><rect x="264" y="488" width="400" height="80" rx="8"/><text class="heading"><tspan x="276" y="511">The checker can write to the source checkout.</tspan></text><text class="body"><tspan x="276" y="530">v0.1.0 does not detect this (Fassung 3 requires a </tspan><tspan x="276" y="548">before/after check).</tspan></text></g>
-          <g class="box warning"><rect x="712" y="88" width="232" height="72" rx="8"/><text class="heading"><tspan x="724" y="111">GitHub</tspan></text><text class="body"><tspan x="724" y="130">Remote CI and branch </tspan><tspan x="724" y="148">protection</tspan></text></g>
-          <g class="box warning"><rect x="712" y="192" width="232" height="80" rx="8"/><text class="heading"><tspan x="724" y="215">Owner → GitHub</tspan></text><text class="body"><tspan x="724" y="234">Transfers, merges</tspan></text></g>
-          <g class="box warning"><rect x="712" y="312" width="232" height="112" rx="8"/><text class="heading"><tspan x="724" y="335">Agent → GitHub</tspan></text><text class="body"><tspan x="724" y="354">Owner credentials allow </tspan><tspan x="724" y="372">bypass.</tspan></text></g>
-          <g class="box "><rect x="16" y="576" width="928" height="64" rx="8"/><text class="heading"><tspan x="28" y="599">Owner → Proposal</tspan></text><text class="body"><tspan x="28" y="618">Reviews</tspan></text></g>
-          <g class="box mono"><rect x="16" y="664" width="928" height="72" rx="8"/><text class="heading"><tspan x="28" y="687">Agent → apk2 inputs</tspan></text><text class="mono"><tspan x="28" y="706">--root --identity --base --path … -- checker</tspan></text></g>
+          <g class="frame guarantee"><rect x="272" y="304" width="416" height="152" rx="12"/>
+    <g class="box guarantee"><rect x="288" y="320" width="384" height="48" rx="8"/><text class="heading"><tspan x="300" y="343">Checked tree = proposal tree</tspan></text></g>
+    <g class="box guarantee"><rect x="288" y="384" width="384" height="56" rx="8"/><text class="heading"><tspan x="300" y="407">apk2 writes only Git objects and </tspan><tspan x="300" y="425">refs/apk2/proposals/*</tspan></text></g>
+  </g>
+          <g class="frame trusted"><rect x="232" y="520" width="496" height="256" rx="12"/>
+    <g class="box trusted" data-node="repo"><rect x="248" y="536" width="464" height="72" rx="8"/><text class="heading"><tspan x="260" y="559">Trusted input · local Git repository</tspan></text><text class="body"><tspan x="260" y="578">Working tree, real index, branches, objects and proposal </tspan><tspan x="260" y="596">ref</tspan></text></g>
+    <g class="box trusted" data-node="checker"><rect x="248" y="696" width="464" height="64" rx="8"/><text class="heading"><tspan x="260" y="719">Trusted input · checker</tspan></text><text class="body"><tspan x="260" y="738">Candidate copy</tspan></text></g>
+  </g>
+          <g class="edge" data-from="agent" data-to="apk2" data-kind="call"><path class="connector " d="M448 168 V232" marker-end="url(#s1-wide-ink)"/><text class="edge-label"><tspan x="464" y="206">--root --identity --base --path … -- checker</tspan></text></g>
+          <g class="edge" data-from="apk2" data-to="repo" data-kind="write"><path class="connector " d="M288 256 H216 V564 H248" marker-end="url(#s1-wide-ink)"/><text class="edge-label"><tspan x="229" y="486">writes objects and proposal ref</tspan></text></g>
+          <g class="edge" data-from="apk2" data-to="checker" data-kind="call"><path class="connector " d="M672 256 H744 V728 H712" marker-end="url(#s1-wide-ink)"/><text class="edge-label"><tspan x="568" y="497">runs it in a copy of tree T</tspan></text></g>
+          <g class="edge" data-from="checker" data-to="repo" data-kind="warn"><path class="connector dashed warning" d="M464 696 V608" marker-end="url(#s1-wide-warn)"/><text class="edge-label"><tspan x="294" y="665">may write to the checkout; not detected in v0.1.0</tspan></text></g>
+          <g class="edge" data-from="owner" data-to="repo" data-kind="read"><path class="connector dashed" d="M104 168 V584 H248" marker-end="url(#s1-wide-ink)"/><text class="edge-label"><tspan x="110" y="575">reviews the proposal</tspan></text></g>
+          <g class="edge" data-from="owner" data-to="github" data-kind="call"><path class="connector " d="M104 104 V72 H848 V104" marker-end="url(#s1-wide-ink)"/><text class="edge-label"><tspan x="700" y="65">transfers, merges</tspan></text></g>
+          <g class="edge" data-from="agent" data-to="github" data-kind="warn"><path class="connector dashed warning" d="M536 136 H752" marker-end="url(#s1-wide-warn)"/><text class="edge-label"><tspan x="544" y="128">bypass with owner credentials</tspan></text></g>
+          <g class="box "><rect x="8" y="8" width="944" height="40" rx="8"/><text class="heading"><tspan x="20" y="31">S1 · System context and trust boundaries</tspan></text></g>
+          <g class="box " data-node="owner"><rect x="32" y="104" width="144" height="64" rx="8"/><text class="heading"><tspan x="44" y="127">Owner</tspan></text><text class="body"><tspan x="44" y="146">Architect</tspan></text></g>
+          <g class="box " data-node="agent"><rect x="368" y="104" width="168" height="64" rx="8"/><text class="heading"><tspan x="380" y="127">LLM agent</tspan></text><text class="body"><tspan x="380" y="146">Codex, Claude Code</tspan></text></g>
+          <g class="box " data-node="apk2"><rect x="288" y="232" width="384" height="56" rx="8"/><text class="heading"><tspan x="300" y="255">apk2 CLI</tspan></text><text class="mono"><tspan x="300" y="274">gate::resolve / proposal::run</tspan></text></g>
+          <g class="box warning" data-node="github"><rect x="752" y="104" width="192" height="72" rx="8"/><text class="heading"><tspan x="764" y="127">GitHub</tspan></text><text class="body"><tspan x="764" y="146">Remote CI and branch </tspan><tspan x="764" y="164">protection</tspan></text></g>
         </svg>
-        <svg xmlns="http://www.w3.org/2000/svg" data-variant="narrow" viewBox="0 0 360 1184" role="img" aria-label="System context and trust boundaries">
+        <svg xmlns="http://www.w3.org/2000/svg" data-variant="narrow" viewBox="0 0 360 984" role="img" aria-label="System context and trust boundaries">
           <title>System context and trust boundaries</title>
           <desc>The agent invokes apk2 locally. The owner reviews and transfers the proposal. Owner credentials allow a bypass. The checker can write to the source checkout. v0.1.0 does not detect this.</desc>
           <defs>
             <marker id="s1-narrow-ink" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path class="tip ink" d="M0 0 12 6 0 12z"/></marker>
             <marker id="s1-narrow-warn" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path class="tip warn" d="M0 0 12 6 0 12z"/></marker>
           </defs>
-          <rect class="frame guarantee" x="16" y="256" width="328" height="176" rx="12"/>
-          <rect class="frame trusted" x="16" y="448" width="328" height="160" rx="12"/>
-          <path class="connector " d="M267 152 V184" marker-end="url(#s1-narrow-ink)"/>
-          <path class="connector dashed" d="M84 152 H12 V1048 H8" marker-end="url(#s1-narrow-ink)"/>
-          <path class="connector " d="M180 248 V264" marker-end="url(#s1-narrow-ink)"/>
-          <path class="connector " d="M180 328 V344" marker-end="url(#s1-narrow-ink)"/>
-          <path class="connector " d="M180 416 V456" marker-end="url(#s1-narrow-ink)"/>
-          <path class="connector " d="M180 528 V536" marker-end="url(#s1-narrow-ink)"/>
-          <path class="connector dashed warning" d="M180 608 V624" marker-end="url(#s1-narrow-warn)"/>
-          <path class="connector dashed" d="M180 792 V808" marker-end="url(#s1-narrow-ink)"/>
-          <path class="connector dashed" d="M84 152 H4 V760 H24" marker-end="url(#s1-narrow-ink)"/>
-          <path class="connector dashed warning" d="M352 120 H356 V942 H336" marker-end="url(#s1-narrow-warn)"/>
+          <g class="frame guarantee"><rect x="24" y="456" width="312" height="144" rx="12"/>
+    <g class="box guarantee"><rect x="32" y="464" width="296" height="40" rx="8"/><text class="heading"><tspan x="44" y="487">Checked tree = proposal tree</tspan></text></g>
+    <g class="box guarantee"><rect x="32" y="512" width="296" height="80" rx="8"/><text class="heading"><tspan x="44" y="535">apk2 writes only Git objects and </tspan><tspan x="44" y="553">refs/apk2/proposals/*</tspan></text></g>
+  </g>
+          <g class="frame trusted"><rect x="24" y="696" width="312" height="272" rx="12"/>
+    <g class="box trusted" data-node="repo"><rect x="32" y="704" width="296" height="96" rx="8"/><text class="heading"><tspan x="44" y="727">Trusted input · local Git </tspan><tspan x="44" y="745">repository</tspan></text><text class="body"><tspan x="44" y="764">Working tree, real index, branches, </tspan><tspan x="44" y="782">objects and proposal ref</tspan></text></g>
+    <g class="box trusted" data-node="checker"><rect x="32" y="896" width="296" height="64" rx="8"/><text class="heading"><tspan x="44" y="919">Trusted input · checker</tspan></text><text class="body"><tspan x="44" y="938">Candidate copy</tspan></text></g>
+  </g>
+          <g class="edge" data-from="agent" data-to="apk2" data-kind="call"><path class="connector " d="M336 118 H352 V408 H328" marker-end="url(#s1-narrow-ink)"/><text class="edge-label"><tspan x="40" y="352">--root --identity --base --path … -- checker</tspan></text></g>
+          <g class="edge" data-from="apk2" data-to="repo" data-kind="write"><path class="connector " d="M32 408 H16 V728 H32" marker-end="url(#s1-narrow-ink)"/><text class="edge-label"><tspan x="32" y="640">writes objects and proposal ref</tspan></text></g>
+          <g class="edge" data-from="apk2" data-to="checker" data-kind="call"><path class="connector " d="M328 428 H344 V936 H328" marker-end="url(#s1-narrow-ink)"/><text class="edge-label"><tspan x="161" y="879">runs it in a copy of tree T</tspan></text></g>
+          <g class="edge" data-from="checker" data-to="repo" data-kind="warn"><path class="connector dashed warning" d="M176 896 V800" marker-end="url(#s1-narrow-warn)"/><text class="edge-label"><tspan x="43" y="838">may write to the checkout; </tspan><tspan x="43" y="856">not detected in v0.1.0</tspan></text></g>
+          <g class="edge" data-from="owner" data-to="repo" data-kind="read"><path class="connector dashed" d="M24 121 H6 V762 H32" marker-end="url(#s1-narrow-ink)"/><text class="edge-label"><tspan x="28" y="692">reviews the proposal</tspan></text></g>
+          <g class="edge" data-from="owner" data-to="github" data-kind="call"><path class="connector " d="M80 152 V256" marker-end="url(#s1-narrow-ink)"/><text class="edge-label"><tspan x="92" y="192">transfers, merges</tspan></text></g>
+          <g class="edge" data-from="agent" data-to="github" data-kind="warn"><path class="connector dashed warning" d="M264 152 V256" marker-end="url(#s1-narrow-warn)"/><text class="edge-label"><tspan x="127" y="234">bypass with owner credentials</tspan></text></g>
           <g class="box "><rect x="8" y="8" width="344" height="56" rx="8"/><text class="heading"><tspan x="20" y="31">S1 · System context and trust </tspan><tspan x="20" y="49">boundaries</tspan></text></g>
-          <g class="box "><rect x="8" y="88" width="152" height="64" rx="8"/><text class="heading"><tspan x="20" y="111">Owner</tspan></text><text class="body"><tspan x="20" y="130">Architect</tspan></text></g>
-          <g class="box "><rect x="184" y="88" width="168" height="64" rx="8"/><text class="heading"><tspan x="196" y="111">LLM agent</tspan></text><text class="body"><tspan x="196" y="130">Codex, Claude Code</tspan></text></g>
-          <g class="box mono"><rect x="24" y="184" width="312" height="64" rx="8"/><text class="heading"><tspan x="36" y="207">apk2 CLI</tspan></text><text class="mono"><tspan x="36" y="226">gate::resolve / proposal::run</tspan></text></g>
-          <g class="box guarantee"><rect x="24" y="264" width="312" height="64" rx="8"/><text class="heading"><tspan x="36" y="287">Checked tree = proposal tree</tspan></text></g>
-          <g class="box guarantee"><rect x="24" y="344" width="312" height="72" rx="8"/><text class="heading"><tspan x="36" y="367">apk2 writes only Git objects and </tspan><tspan x="36" y="385">refs/apk2/proposals/*</tspan></text></g>
-          <g class="box trusted"><rect x="24" y="456" width="312" height="72" rx="8"/><text class="heading"><tspan x="36" y="479">Trusted input · local Git repository</tspan></text><text class="body"><tspan x="36" y="498">Working tree, real index, branches, </tspan><tspan x="36" y="516">objects and proposal ref</tspan></text></g>
-          <g class="box trusted"><rect x="24" y="536" width="312" height="72" rx="8"/><text class="heading"><tspan x="36" y="559">Trusted input · checker</tspan></text><text class="body"><tspan x="36" y="578">gate::check runs it inside the </tspan><tspan x="36" y="596">candidate copy.</tspan></text></g>
-          <g class="box warning"><rect x="24" y="624" width="312" height="96" rx="8"/><text class="heading"><tspan x="36" y="647">The checker can write to the source </tspan><tspan x="36" y="665">checkout.</tspan></text><text class="body"><tspan x="36" y="684">v0.1.0 does not detect this (Fassung 3 </tspan><tspan x="36" y="702">requires a before/after check).</tspan></text></g>
-          <g class="box warning"><rect x="24" y="728" width="312" height="64" rx="8"/><text class="heading"><tspan x="36" y="751">GitHub</tspan></text><text class="body"><tspan x="36" y="770">Remote CI and branch protection</tspan></text></g>
-          <g class="box warning"><rect x="24" y="808" width="312" height="80" rx="8"/><text class="heading"><tspan x="36" y="831">Owner → GitHub</tspan></text><text class="body"><tspan x="36" y="850">Transfers, merges</tspan></text></g>
-          <g class="box warning"><rect x="24" y="904" width="312" height="80" rx="8"/><text class="heading"><tspan x="36" y="927">Agent → GitHub</tspan></text><text class="body"><tspan x="36" y="946">Owner credentials allow bypass.</tspan></text></g>
-          <g class="box "><rect x="8" y="1008" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1031">Owner → Proposal</tspan></text><text class="body"><tspan x="20" y="1050">Reviews</tspan></text></g>
-          <g class="box mono"><rect x="8" y="1104" width="344" height="72" rx="8"/><text class="heading"><tspan x="20" y="1127">Agent → apk2 inputs</tspan></text><text class="mono"><tspan x="20" y="1146">--root --identity --base --path … -- </tspan><tspan x="20" y="1164">checker</tspan></text></g>
+          <g class="box " data-node="owner"><rect x="24" y="96" width="128" height="56" rx="8"/><text class="heading"><tspan x="36" y="119">Owner</tspan></text><text class="body"><tspan x="36" y="138">Architect</tspan></text></g>
+          <g class="box " data-node="agent"><rect x="176" y="96" width="160" height="56" rx="8"/><text class="heading"><tspan x="188" y="119">LLM agent</tspan></text><text class="body"><tspan x="188" y="138">Codex, Claude Code</tspan></text></g>
+          <g class="box " data-node="apk2"><rect x="32" y="376" width="296" height="64" rx="8"/><text class="heading"><tspan x="44" y="399">apk2 CLI</tspan></text><text class="mono"><tspan x="44" y="418">gate::resolve / proposal::run</tspan></text></g>
+          <g class="box warning" data-node="github"><rect x="32" y="256" width="296" height="56" rx="8"/><text class="heading"><tspan x="44" y="279">GitHub</tspan></text><text class="body"><tspan x="44" y="298">Remote CI and branch protection</tspan></text></g>
         </svg>
         <figcaption>apk2 confines its own writes to Git objects and the proposal ref, while the owner reviews, transfers and merges the proposal.</figcaption>
         <details><summary>Text version</summary><ol>
           <li>The agent passes --root, --identity, --base, --path and the checker to apk2.</li>
-          <li>apk2 reads the working tree, real index and local branches and writes Git objects and refs/apk2/proposals/*.</li>
+          <li>apk2 builds the candidate from the base and selected working-tree paths using a temporary index. It writes Git objects and refs/apk2/proposals/*.</li>
           <li>The caller supplies a trusted repository and checker. apk2 runs the checker in a copy of the candidate tree.</li>
           <li>apk2 proposes the tested tree and writes Git objects and the proposal ref. The checker can write to the source checkout. v0.1.0 does not detect this.</li>
           <li>The owner reviews the proposal and transfers it to GitHub manually. CI and merge are governed by the target repository.</li>
@@ -192,101 +179,142 @@
         </ol></details>
       </figure>
       <figure class="sketch" id="s2">
-        <svg xmlns="http://www.w3.org/2000/svg" data-variant="wide" viewBox="0 0 960 696" role="img" aria-label="Data flow of apk2 propose">
+        <svg xmlns="http://www.w3.org/2000/svg" data-variant="wide" viewBox="0 0 960 864" role="img" aria-label="Data flow of apk2 propose">
           <title>Data flow of apk2 propose</title>
           <desc>Nine stages follow the same candidate tree from construction to checker and commit. Warning branches describe stop states.</desc>
           <defs>
             <marker id="s2-wide-ink" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path class="tip ink" d="M0 0 12 6 0 12z"/></marker>
             <marker id="s2-wide-warn" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path class="tip warn" d="M0 0 12 6 0 12z"/></marker>
           </defs>
-          <path class="connector " d="M160 200 V224" marker-end="url(#s2-wide-ink)"/>
-          <path class="connector " d="M160 304 V328" marker-end="url(#s2-wide-ink)"/>
-          <path class="connector " d="M480 200 V224" marker-end="url(#s2-wide-ink)"/>
-          <path class="connector " d="M480 304 V328" marker-end="url(#s2-wide-ink)"/>
-          <path class="connector " d="M800 200 V224" marker-end="url(#s2-wide-ink)"/>
-          <path class="connector " d="M800 304 V328" marker-end="url(#s2-wide-ink)"/>
-          <path class="connector " d="M312 368 H320 V160 H328" marker-end="url(#s2-wide-ink)"/>
-          <path class="connector " d="M632 368 H640 V160 H648" marker-end="url(#s2-wide-ink)"/>
-          <path class="connector dashed warning" d="M152 408 V432" marker-end="url(#s2-wide-warn)"/>
-          <path class="connector dashed warning" d="M480 408 V432" marker-end="url(#s2-wide-warn)"/>
-          <path class="connector dashed warning" d="M600 408 V420 H800 V432" marker-end="url(#s2-wide-warn)"/>
+          <path class="connector " d="M160 200 v80" marker-end="url(#s2-wide-ink)"/>
+          <path data-step="2" data-abort="BLOCKED" class="connector dashed warning" d="M64 360 v16" marker-end="url(#s2-wide-warn)"/>
+          <path data-step="2" data-abort="ERROR" class="connector dashed warning" d="M256 360 v16" marker-end="url(#s2-wide-warn)"/>
+          <path class="connector " d="M160 360 v80" marker-end="url(#s2-wide-ink)"/>
+          <path data-step="3" data-abort="BLOCKED" class="connector dashed warning" d="M64 520 v16" marker-end="url(#s2-wide-warn)"/>
+          <path data-step="3" data-abort="ERROR" class="connector dashed warning" d="M256 520 v16" marker-end="url(#s2-wide-warn)"/>
+          <path class="connector " d="M312 480 H320 V160 H328" marker-end="url(#s2-wide-ink)"/>
+          <path data-step="4" data-abort="ERROR" class="connector dashed warning" d="M384 200 v16" marker-end="url(#s2-wide-warn)"/>
+          <path class="connector " d="M480 200 v80" marker-end="url(#s2-wide-ink)"/>
+          <path data-step="5" data-abort="ERROR" class="connector dashed warning" d="M384 360 v16" marker-end="url(#s2-wide-warn)"/>
+          <path class="connector " d="M480 360 v80" marker-end="url(#s2-wide-ink)"/>
+          <path data-step="6" data-abort="ERROR" class="connector dashed warning" d="M384 520 v16" marker-end="url(#s2-wide-warn)"/>
+          <path data-step="6" data-abort="REJECTED" class="connector dashed warning" d="M576 520 v16" marker-end="url(#s2-wide-warn)"/>
+          <path class="connector " d="M632 480 H640 V160 H648" marker-end="url(#s2-wide-ink)"/>
+          <path data-step="7" data-abort="BLOCKED" class="connector dashed warning" d="M704 200 v16" marker-end="url(#s2-wide-warn)"/>
+          <path data-step="7" data-abort="ERROR" class="connector dashed warning" d="M896 200 v16" marker-end="url(#s2-wide-warn)"/>
+          <path class="connector " d="M800 200 v80" marker-end="url(#s2-wide-ink)"/>
+          <path data-step="8" data-abort="BLOCKED" class="connector dashed warning" d="M704 360 v16" marker-end="url(#s2-wide-warn)"/>
+          <path data-step="8" data-abort="ERROR" class="connector dashed warning" d="M896 360 v16" marker-end="url(#s2-wide-warn)"/>
+          <path class="connector " d="M800 360 v80" marker-end="url(#s2-wide-ink)"/>
           <g class="box "><rect x="8" y="8" width="944" height="40" rx="8"/><text class="heading"><tspan x="20" y="31">S2 · Data flow of apk2 propose</tspan></text></g>
           <g class="box "><rect x="8" y="64" width="304" height="40" rx="8"/><text class="heading"><tspan x="20" y="87">Preconditions</tspan></text></g>
           <g class="box "><rect x="8" y="120" width="304" height="80" rx="8"/><text class="heading"><tspan x="20" y="143">1 · Inputs</tspan></text><text class="body"><tspan x="20" y="162">Root, identity, base ID, paths, </tspan><tspan x="20" y="180">source ref, name, message, checker</tspan></text></g>
-          <g class="box "><rect x="8" y="224" width="304" height="80" rx="8"/><text class="heading"><tspan x="20" y="247">2 · gate::resolve</tspan></text><text class="body"><tspan x="20" y="266">Match root, github_identity and full </tspan><tspan x="20" y="284">base ID.</tspan></text></g>
-          <g class="box "><rect x="8" y="328" width="304" height="80" rx="8"/><text class="heading"><tspan x="20" y="351">3 · proposal::run / proposal_ref</tspan></text><text class="body"><tspan x="20" y="370">Verify source = base; reject invalid </tspan><tspan x="20" y="388">or symbolic refs.</tspan></text></g>
+          <g class="box "><rect x="8" y="280" width="304" height="80" rx="8"/><text class="heading"><tspan x="20" y="303">2 · gate::resolve</tspan></text><text class="body"><tspan x="20" y="322">Match root, github_identity and full </tspan><tspan x="20" y="340">base ID.</tspan></text></g>
+          <g class="box warning" data-node="step-2-blocked"><rect x="16" y="376" width="96" height="40" rx="8"/><text class="heading"><tspan x="28" y="399">BLOCKED</tspan></text></g>
+          <g class="box warning" data-node="step-2-error"><rect x="208" y="376" width="96" height="40" rx="8"/><text class="heading"><tspan x="220" y="399">ERROR</tspan></text></g>
+          <g class="box "><rect x="8" y="440" width="304" height="80" rx="8"/><text class="heading"><tspan x="20" y="463">3 · proposal::run / proposal_ref</tspan></text><text class="body"><tspan x="20" y="482">Verify source = base; reject invalid </tspan><tspan x="20" y="500">or symbolic refs.</tspan></text></g>
+          <g class="box warning" data-node="step-3-blocked"><rect x="16" y="536" width="96" height="40" rx="8"/><text class="heading"><tspan x="28" y="559">BLOCKED</tspan></text></g>
+          <g class="box warning" data-node="step-3-error"><rect x="208" y="536" width="96" height="40" rx="8"/><text class="heading"><tspan x="220" y="559">ERROR</tspan></text></g>
           <g class="box "><rect x="328" y="64" width="304" height="40" rx="8"/><text class="heading"><tspan x="340" y="87">Build and check T</tspan></text></g>
           <g class="box guarantee"><rect x="328" y="120" width="304" height="80" rx="8"/><text class="heading"><tspan x="340" y="143">4 · Git::candidate</tspan></text><text class="body"><tspan x="340" y="162">Temp index: read-tree, literal </tspan><tspan x="340" y="180">add, write-tree.</tspan></text></g>
           <g class="box tree-badge"><rect x="584" y="128" width="40" height="40" rx="8"/><text class="heading"><tspan x="596" y="151">T</tspan></text></g>
-          <g class="box "><rect x="328" y="224" width="304" height="80" rx="8"/><text class="heading"><tspan x="340" y="247">5 · Git::materialize</tspan></text><text class="body"><tspan x="340" y="266">ls-tree -rz; one cat-file batch; </tspan><tspan x="340" y="284">files 644/755.</tspan></text></g>
-          <g class="box guarantee"><rect x="328" y="328" width="304" height="80" rx="8"/><text class="heading"><tspan x="340" y="351">6 · gate::check</tspan></text><text class="body"><tspan x="340" y="370">Run the checker in the copy. </tspan><tspan x="340" y="388">Exit 0 continues.</tspan></text></g>
-          <g class="box tree-badge"><rect x="584" y="336" width="40" height="40" rx="8"/><text class="heading"><tspan x="596" y="359">T</tspan></text></g>
+          <g class="box warning" data-node="step-4-error"><rect x="336" y="216" width="96" height="40" rx="8"/><text class="heading"><tspan x="348" y="239">ERROR</tspan></text></g>
+          <g class="box "><rect x="328" y="280" width="304" height="80" rx="8"/><text class="heading"><tspan x="340" y="303">5 · Git::materialize</tspan></text><text class="body"><tspan x="340" y="322">ls-tree -rz; one cat-file batch; </tspan><tspan x="340" y="340">files 644/755.</tspan></text></g>
+          <g class="box warning" data-node="step-5-error"><rect x="336" y="376" width="96" height="40" rx="8"/><text class="heading"><tspan x="348" y="399">ERROR</tspan></text></g>
+          <g class="box guarantee"><rect x="328" y="440" width="304" height="80" rx="8"/><text class="heading"><tspan x="340" y="463">6 · gate::check</tspan></text><text class="body"><tspan x="340" y="482">Run the checker in the copy. </tspan><tspan x="340" y="500">Exit 0 continues.</tspan></text></g>
+          <g class="box tree-badge"><rect x="584" y="448" width="40" height="40" rx="8"/><text class="heading"><tspan x="596" y="471">T</tspan></text></g>
+          <g class="box warning" data-node="step-6-error"><rect x="336" y="536" width="96" height="40" rx="8"/><text class="heading"><tspan x="348" y="559">ERROR</tspan></text></g>
+          <g class="box warning" data-node="step-6-rejected"><rect x="528" y="536" width="96" height="40" rx="8"/><text class="heading"><tspan x="540" y="559">REJECTED</tspan></text></g>
           <g class="box "><rect x="648" y="64" width="304" height="40" rx="8"/><text class="heading"><tspan x="660" y="87">Publish</tspan></text></g>
           <g class="box guarantee"><rect x="648" y="120" width="304" height="80" rx="8"/><text class="heading"><tspan x="660" y="143">7 · proposal::publish</tspan></text><text class="body"><tspan x="660" y="162">commit-tree T with base and </tspan><tspan x="660" y="180">message; match → NOOP.</tspan></text></g>
           <g class="box tree-badge"><rect x="904" y="128" width="40" height="40" rx="8"/><text class="heading"><tspan x="916" y="151">T</tspan></text></g>
-          <g class="box "><rect x="648" y="224" width="304" height="80" rx="8"/><text class="heading"><tspan x="660" y="247">8 · Git::publish_proposal</tspan></text><text class="body"><tspan x="660" y="266">update-ref --stdin: verify source and </tspan><tspan x="660" y="284">publish ref.</tspan></text></g>
-          <g class="box "><rect x="648" y="328" width="304" height="80" rx="8"/><text class="heading"><tspan x="660" y="351">9 · JSON on stdout</tspan></text><text class="body"><tspan x="660" y="370">state, base, tree, commit, outcome</tspan></text></g>
-          <g class="box trusted"><rect x="8" y="528" width="464" height="72" rx="8"/><text class="heading"><tspan x="20" y="551">Scratch and supported files</tspan></text><text class="body"><tspan x="20" y="570">Mode 0700 outside the workspace. Symlinks and submodules </tspan><tspan x="20" y="588">return ERROR.</tspan></text></g>
-          <g class="box trusted"><rect x="488" y="528" width="464" height="72" rx="8"/><text class="heading"><tspan x="500" y="551">Checker process</tspan></text><text class="body"><tspan x="500" y="570">Inherit PATH. Temporary HOME and TMPDIR. Discard stdout; </tspan><tspan x="500" y="588">pass stderr.</tspan></text></g>
-          <g class="box trusted"><rect x="8" y="616" width="464" height="64" rx="8"/><text class="heading"><tspan x="20" y="639">Not written by apk2</tspan></text><text class="body"><tspan x="20" y="658">Real index, working tree, ordinary branches.</tspan></text></g>
-          <g class="box warning"><rect x="488" y="616" width="464" height="64" rx="8"/><text class="heading"><tspan x="500" y="639">Checker writes are possible</tspan></text><text class="body"><tspan x="500" y="658">The checker is not prevented from writing there.</tspan></text></g>
-          <g class="box warning"><rect x="8" y="432" width="304" height="72" rx="8"/><text class="heading"><tspan x="20" y="455">BLOCKED (3)</tspan></text><text class="body"><tspan x="20" y="474">Invalid precondition or ref</tspan></text></g>
-          <g class="box warning"><rect x="328" y="432" width="304" height="72" rx="8"/><text class="heading"><tspan x="340" y="455">ERROR (2)</tspan></text><text class="body"><tspan x="340" y="474">Preparation failure or checker exit </tspan><tspan x="340" y="492">other than 0 or 1</tspan></text></g>
-          <g class="box warning"><rect x="648" y="432" width="304" height="72" rx="8"/><text class="heading"><tspan x="660" y="455">REJECTED (1)</tspan></text><text class="body"><tspan x="660" y="474">Checker exit 1</tspan></text></g>
+          <g class="box warning" data-node="step-7-blocked"><rect x="656" y="216" width="96" height="40" rx="8"/><text class="heading"><tspan x="668" y="239">BLOCKED</tspan></text></g>
+          <g class="box warning" data-node="step-7-error"><rect x="848" y="216" width="96" height="40" rx="8"/><text class="heading"><tspan x="860" y="239">ERROR</tspan></text></g>
+          <g class="box "><rect x="648" y="280" width="304" height="80" rx="8"/><text class="heading"><tspan x="660" y="303">8 · Git::publish_proposal</tspan></text><text class="body"><tspan x="660" y="322">update-ref --stdin: verify source and </tspan><tspan x="660" y="340">publish ref.</tspan></text></g>
+          <g class="box warning" data-node="step-8-blocked"><rect x="656" y="376" width="96" height="40" rx="8"/><text class="heading"><tspan x="668" y="399">BLOCKED</tspan></text></g>
+          <g class="box warning" data-node="step-8-error"><rect x="848" y="376" width="96" height="40" rx="8"/><text class="heading"><tspan x="860" y="399">ERROR</tspan></text></g>
+          <g class="box "><rect x="648" y="440" width="304" height="80" rx="8"/><text class="heading"><tspan x="660" y="463">9 · JSON on stdout</tspan></text><text class="body"><tspan x="660" y="482">state, base, tree, commit, outcome</tspan></text></g>
+          <g class="box trusted"><rect x="8" y="696" width="464" height="72" rx="8"/><text class="heading"><tspan x="20" y="719">Scratch and supported files</tspan></text><text class="body"><tspan x="20" y="738">Mode 0700 outside the workspace. Symlinks and submodules </tspan><tspan x="20" y="756">return ERROR.</tspan></text></g>
+          <g class="box trusted"><rect x="488" y="696" width="464" height="72" rx="8"/><text class="heading"><tspan x="500" y="719">Checker process</tspan></text><text class="body"><tspan x="500" y="738">Inherit PATH. Temporary HOME and TMPDIR. Discard stdout; </tspan><tspan x="500" y="756">pass stderr.</tspan></text></g>
+          <g class="box trusted"><rect x="8" y="784" width="464" height="64" rx="8"/><text class="heading"><tspan x="20" y="807">Not written by apk2</tspan></text><text class="body"><tspan x="20" y="826">Real index, working tree, ordinary branches.</tspan></text></g>
+          <g class="box warning"><rect x="488" y="784" width="464" height="64" rx="8"/><text class="heading"><tspan x="500" y="807">Checker writes are possible</tspan></text><text class="body"><tspan x="500" y="826">The checker is not prevented from writing there.</tspan></text></g>
+          <g class="box warning"><rect x="8" y="616" width="304" height="64" rx="8"/><text class="heading"><tspan x="20" y="639">BLOCKED (3)</tspan></text><text class="body"><tspan x="20" y="658">Invalid precondition or ref</tspan></text></g>
+          <g class="box warning"><rect x="328" y="616" width="304" height="64" rx="8"/><text class="heading"><tspan x="340" y="639">ERROR (2)</tspan></text><text class="body"><tspan x="340" y="658">Preparation, Git or checker failure</tspan></text></g>
+          <g class="box warning"><rect x="648" y="616" width="304" height="64" rx="8"/><text class="heading"><tspan x="660" y="639">REJECTED (1)</tspan></text><text class="body"><tspan x="660" y="658">Checker exit 1</tspan></text></g>
         </svg>
-        <svg xmlns="http://www.w3.org/2000/svg" data-variant="narrow" viewBox="0 0 360 1776" role="img" aria-label="Data flow of apk2 propose">
+        <svg xmlns="http://www.w3.org/2000/svg" data-variant="narrow" viewBox="0 0 360 2352" role="img" aria-label="Data flow of apk2 propose">
           <title>Data flow of apk2 propose</title>
           <desc>Nine stages follow the same candidate tree from construction to checker and commit. Warning branches describe stop states.</desc>
           <defs>
             <marker id="s2-narrow-ink" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path class="tip ink" d="M0 0 12 6 0 12z"/></marker>
             <marker id="s2-narrow-warn" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path class="tip warn" d="M0 0 12 6 0 12z"/></marker>
           </defs>
-          <path class="connector " d="M180 208 V224" marker-end="url(#s2-narrow-ink)"/>
-          <path class="connector " d="M180 304 V320" marker-end="url(#s2-narrow-ink)"/>
-          <path class="connector " d="M180 400 V416" marker-end="url(#s2-narrow-ink)"/>
-          <path class="connector " d="M180 552 V568" marker-end="url(#s2-narrow-ink)"/>
-          <path class="connector " d="M180 648 V664" marker-end="url(#s2-narrow-ink)"/>
-          <path class="connector " d="M180 744 V760" marker-end="url(#s2-narrow-ink)"/>
-          <path class="connector " d="M180 896 V912" marker-end="url(#s2-narrow-ink)"/>
-          <path class="connector " d="M180 992 V1008" marker-end="url(#s2-narrow-ink)"/>
-          <path class="connector " d="M180 1088 V1104" marker-end="url(#s2-narrow-ink)"/>
-          <path class="connector dashed warning" d="M4 1492 V1528 H8" marker-end="url(#s2-narrow-warn)"/>
-          <path class="connector dashed warning" d="M4 1588 V1624 H8" marker-end="url(#s2-narrow-warn)"/>
-          <path class="connector dashed warning" d="M4 1684 V1720 H8" marker-end="url(#s2-narrow-warn)"/>
+          <path class="connector " d="M180 208 v80" marker-end="url(#s2-narrow-ink)"/>
+          <path data-step="2" data-abort="BLOCKED" class="connector dashed warning" d="M64 368 v16" marker-end="url(#s2-narrow-warn)"/>
+          <path data-step="2" data-abort="ERROR" class="connector dashed warning" d="M296 368 v16" marker-end="url(#s2-narrow-warn)"/>
+          <path class="connector " d="M180 368 v80" marker-end="url(#s2-narrow-ink)"/>
+          <path data-step="3" data-abort="BLOCKED" class="connector dashed warning" d="M64 528 v16" marker-end="url(#s2-narrow-warn)"/>
+          <path data-step="3" data-abort="ERROR" class="connector dashed warning" d="M296 528 v16" marker-end="url(#s2-narrow-warn)"/>
+          <path class="connector " d="M8 488 H4 V704 H8" marker-end="url(#s2-narrow-ink)"/>
+          <path data-step="4" data-abort="ERROR" class="connector dashed warning" d="M64 744 v16" marker-end="url(#s2-narrow-warn)"/>
+          <path class="connector " d="M180 744 v80" marker-end="url(#s2-narrow-ink)"/>
+          <path data-step="5" data-abort="ERROR" class="connector dashed warning" d="M64 904 v16" marker-end="url(#s2-narrow-warn)"/>
+          <path class="connector " d="M180 904 v80" marker-end="url(#s2-narrow-ink)"/>
+          <path data-step="6" data-abort="ERROR" class="connector dashed warning" d="M64 1064 v16" marker-end="url(#s2-narrow-warn)"/>
+          <path data-step="6" data-abort="REJECTED" class="connector dashed warning" d="M296 1064 v16" marker-end="url(#s2-narrow-warn)"/>
+          <path class="connector " d="M8 1024 H4 V1240 H8" marker-end="url(#s2-narrow-ink)"/>
+          <path data-step="7" data-abort="BLOCKED" class="connector dashed warning" d="M64 1280 v16" marker-end="url(#s2-narrow-warn)"/>
+          <path data-step="7" data-abort="ERROR" class="connector dashed warning" d="M296 1280 v16" marker-end="url(#s2-narrow-warn)"/>
+          <path class="connector " d="M180 1280 v80" marker-end="url(#s2-narrow-ink)"/>
+          <path data-step="8" data-abort="BLOCKED" class="connector dashed warning" d="M64 1440 v16" marker-end="url(#s2-narrow-warn)"/>
+          <path data-step="8" data-abort="ERROR" class="connector dashed warning" d="M296 1440 v16" marker-end="url(#s2-narrow-warn)"/>
+          <path class="connector " d="M180 1440 v80" marker-end="url(#s2-narrow-ink)"/>
           <g class="box "><rect x="8" y="8" width="344" height="48" rx="8"/><text class="heading"><tspan x="20" y="31">S2 · Data flow of apk2 propose</tspan></text></g>
           <g class="box "><rect x="8" y="72" width="344" height="40" rx="8"/><text class="heading"><tspan x="20" y="95">Preconditions</tspan></text></g>
           <g class="box "><rect x="8" y="128" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="151">1 · Inputs</tspan></text><text class="body"><tspan x="20" y="170">Root, identity, base ID, paths, source </tspan><tspan x="20" y="188">ref, name, message, checker</tspan></text></g>
-          <g class="box "><rect x="8" y="224" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="247">2 · gate::resolve</tspan></text><text class="body"><tspan x="20" y="266">Match root, github_identity and full base </tspan><tspan x="20" y="284">ID.</tspan></text></g>
-          <g class="box "><rect x="8" y="320" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="343">3 · proposal::run / proposal_ref</tspan></text><text class="body"><tspan x="20" y="362">Verify source = base; reject invalid or </tspan><tspan x="20" y="380">symbolic refs.</tspan></text></g>
-          <g class="box "><rect x="8" y="416" width="344" height="40" rx="8"/><text class="heading"><tspan x="20" y="439">Build and check T</tspan></text></g>
-          <g class="box guarantee"><rect x="8" y="472" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="495">4 · Git::candidate</tspan></text><text class="body"><tspan x="20" y="514">Temp index: read-tree, literal add, </tspan><tspan x="20" y="532">write-tree.</tspan></text></g>
-          <g class="box tree-badge"><rect x="304" y="480" width="40" height="40" rx="8"/><text class="heading"><tspan x="316" y="503">T</tspan></text></g>
-          <g class="box "><rect x="8" y="568" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="591">5 · Git::materialize</tspan></text><text class="body"><tspan x="20" y="610">ls-tree -rz; one cat-file batch; files </tspan><tspan x="20" y="628">644/755.</tspan></text></g>
-          <g class="box guarantee"><rect x="8" y="664" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="687">6 · gate::check</tspan></text><text class="body"><tspan x="20" y="706">Run the checker in the copy. Exit 0 </tspan><tspan x="20" y="724">continues.</tspan></text></g>
+          <g class="box "><rect x="8" y="288" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="311">2 · gate::resolve</tspan></text><text class="body"><tspan x="20" y="330">Match root, github_identity and full base </tspan><tspan x="20" y="348">ID.</tspan></text></g>
+          <g class="box warning" data-node="step-2-blocked"><rect x="16" y="384" width="96" height="40" rx="8"/><text class="heading"><tspan x="28" y="407">BLOCKED</tspan></text></g>
+          <g class="box warning" data-node="step-2-error"><rect x="248" y="384" width="96" height="40" rx="8"/><text class="heading"><tspan x="260" y="407">ERROR</tspan></text></g>
+          <g class="box "><rect x="8" y="448" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="471">3 · proposal::run / proposal_ref</tspan></text><text class="body"><tspan x="20" y="490">Verify source = base; reject invalid or </tspan><tspan x="20" y="508">symbolic refs.</tspan></text></g>
+          <g class="box warning" data-node="step-3-blocked"><rect x="16" y="544" width="96" height="40" rx="8"/><text class="heading"><tspan x="28" y="567">BLOCKED</tspan></text></g>
+          <g class="box warning" data-node="step-3-error"><rect x="248" y="544" width="96" height="40" rx="8"/><text class="heading"><tspan x="260" y="567">ERROR</tspan></text></g>
+          <g class="box "><rect x="8" y="608" width="344" height="40" rx="8"/><text class="heading"><tspan x="20" y="631">Build and check T</tspan></text></g>
+          <g class="box guarantee"><rect x="8" y="664" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="687">4 · Git::candidate</tspan></text><text class="body"><tspan x="20" y="706">Temp index: read-tree, literal add, </tspan><tspan x="20" y="724">write-tree.</tspan></text></g>
           <g class="box tree-badge"><rect x="304" y="672" width="40" height="40" rx="8"/><text class="heading"><tspan x="316" y="695">T</tspan></text></g>
-          <g class="box "><rect x="8" y="760" width="344" height="40" rx="8"/><text class="heading"><tspan x="20" y="783">Publish</tspan></text></g>
-          <g class="box guarantee"><rect x="8" y="816" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="839">7 · proposal::publish</tspan></text><text class="body"><tspan x="20" y="858">commit-tree T with base and message; </tspan><tspan x="20" y="876">match → NOOP.</tspan></text></g>
-          <g class="box tree-badge"><rect x="304" y="824" width="40" height="40" rx="8"/><text class="heading"><tspan x="316" y="847">T</tspan></text></g>
-          <g class="box "><rect x="8" y="912" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="935">8 · Git::publish_proposal</tspan></text><text class="body"><tspan x="20" y="954">update-ref --stdin: verify source and </tspan><tspan x="20" y="972">publish ref.</tspan></text></g>
-          <g class="box "><rect x="8" y="1008" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1031">9 · JSON on stdout</tspan></text><text class="body"><tspan x="20" y="1050">state, base, tree, commit, outcome</tspan></text></g>
-          <g class="box trusted"><rect x="8" y="1104" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1127">Scratch and supported files</tspan></text><text class="body"><tspan x="20" y="1146">Mode 0700 outside the workspace. Symlinks </tspan><tspan x="20" y="1164">and submodules return ERROR.</tspan></text></g>
-          <g class="box trusted"><rect x="8" y="1200" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1223">Checker process</tspan></text><text class="body"><tspan x="20" y="1242">Inherit PATH. Temporary HOME and TMPDIR. </tspan><tspan x="20" y="1260">Discard stdout; pass stderr.</tspan></text></g>
-          <g class="box trusted"><rect x="8" y="1296" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1319">Not written by apk2</tspan></text><text class="body"><tspan x="20" y="1338">Real index, working tree, ordinary </tspan><tspan x="20" y="1356">branches.</tspan></text></g>
-          <g class="box warning"><rect x="8" y="1392" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1415">Checker writes are possible</tspan></text><text class="body"><tspan x="20" y="1434">The checker is not prevented from writing </tspan><tspan x="20" y="1452">there.</tspan></text></g>
-          <g class="box warning"><rect x="8" y="1488" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1511">BLOCKED (3)</tspan></text><text class="body"><tspan x="20" y="1530">Invalid precondition or ref</tspan></text></g>
-          <g class="box warning"><rect x="8" y="1584" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1607">ERROR (2)</tspan></text><text class="body"><tspan x="20" y="1626">Preparation failure or checker exit other </tspan><tspan x="20" y="1644">than 0 or 1</tspan></text></g>
-          <g class="box warning"><rect x="8" y="1680" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1703">REJECTED (1)</tspan></text><text class="body"><tspan x="20" y="1722">Checker exit 1</tspan></text></g>
+          <g class="box warning" data-node="step-4-error"><rect x="16" y="760" width="96" height="40" rx="8"/><text class="heading"><tspan x="28" y="783">ERROR</tspan></text></g>
+          <g class="box "><rect x="8" y="824" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="847">5 · Git::materialize</tspan></text><text class="body"><tspan x="20" y="866">ls-tree -rz; one cat-file batch; files </tspan><tspan x="20" y="884">644/755.</tspan></text></g>
+          <g class="box warning" data-node="step-5-error"><rect x="16" y="920" width="96" height="40" rx="8"/><text class="heading"><tspan x="28" y="943">ERROR</tspan></text></g>
+          <g class="box guarantee"><rect x="8" y="984" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1007">6 · gate::check</tspan></text><text class="body"><tspan x="20" y="1026">Run the checker in the copy. Exit 0 </tspan><tspan x="20" y="1044">continues.</tspan></text></g>
+          <g class="box tree-badge"><rect x="304" y="992" width="40" height="40" rx="8"/><text class="heading"><tspan x="316" y="1015">T</tspan></text></g>
+          <g class="box warning" data-node="step-6-error"><rect x="16" y="1080" width="96" height="40" rx="8"/><text class="heading"><tspan x="28" y="1103">ERROR</tspan></text></g>
+          <g class="box warning" data-node="step-6-rejected"><rect x="248" y="1080" width="96" height="40" rx="8"/><text class="heading"><tspan x="260" y="1103">REJECTED</tspan></text></g>
+          <g class="box "><rect x="8" y="1144" width="344" height="40" rx="8"/><text class="heading"><tspan x="20" y="1167">Publish</tspan></text></g>
+          <g class="box guarantee"><rect x="8" y="1200" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1223">7 · proposal::publish</tspan></text><text class="body"><tspan x="20" y="1242">commit-tree T with base and message; </tspan><tspan x="20" y="1260">match → NOOP.</tspan></text></g>
+          <g class="box tree-badge"><rect x="304" y="1208" width="40" height="40" rx="8"/><text class="heading"><tspan x="316" y="1231">T</tspan></text></g>
+          <g class="box warning" data-node="step-7-blocked"><rect x="16" y="1296" width="96" height="40" rx="8"/><text class="heading"><tspan x="28" y="1319">BLOCKED</tspan></text></g>
+          <g class="box warning" data-node="step-7-error"><rect x="248" y="1296" width="96" height="40" rx="8"/><text class="heading"><tspan x="260" y="1319">ERROR</tspan></text></g>
+          <g class="box "><rect x="8" y="1360" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1383">8 · Git::publish_proposal</tspan></text><text class="body"><tspan x="20" y="1402">update-ref --stdin: verify source and </tspan><tspan x="20" y="1420">publish ref.</tspan></text></g>
+          <g class="box warning" data-node="step-8-blocked"><rect x="16" y="1456" width="96" height="40" rx="8"/><text class="heading"><tspan x="28" y="1479">BLOCKED</tspan></text></g>
+          <g class="box warning" data-node="step-8-error"><rect x="248" y="1456" width="96" height="40" rx="8"/><text class="heading"><tspan x="260" y="1479">ERROR</tspan></text></g>
+          <g class="box "><rect x="8" y="1520" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1543">9 · JSON on stdout</tspan></text><text class="body"><tspan x="20" y="1562">state, base, tree, commit, outcome</tspan></text></g>
+          <g class="box trusted"><rect x="8" y="1680" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1703">Scratch and supported files</tspan></text><text class="body"><tspan x="20" y="1722">Mode 0700 outside the workspace. Symlinks </tspan><tspan x="20" y="1740">and submodules return ERROR.</tspan></text></g>
+          <g class="box trusted"><rect x="8" y="1776" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1799">Checker process</tspan></text><text class="body"><tspan x="20" y="1818">Inherit PATH. Temporary HOME and TMPDIR. </tspan><tspan x="20" y="1836">Discard stdout; pass stderr.</tspan></text></g>
+          <g class="box trusted"><rect x="8" y="1872" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1895">Not written by apk2</tspan></text><text class="body"><tspan x="20" y="1914">Real index, working tree, ordinary </tspan><tspan x="20" y="1932">branches.</tspan></text></g>
+          <g class="box warning"><rect x="8" y="1968" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="1991">Checker writes are possible</tspan></text><text class="body"><tspan x="20" y="2010">The checker is not prevented from writing </tspan><tspan x="20" y="2028">there.</tspan></text></g>
+          <g class="box warning"><rect x="8" y="2064" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="2087">BLOCKED (3)</tspan></text><text class="body"><tspan x="20" y="2106">Invalid precondition or ref</tspan></text></g>
+          <g class="box warning"><rect x="8" y="2160" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="2183">ERROR (2)</tspan></text><text class="body"><tspan x="20" y="2202">Preparation, Git or checker failure</tspan></text></g>
+          <g class="box warning"><rect x="8" y="2256" width="344" height="80" rx="8"/><text class="heading"><tspan x="20" y="2279">REJECTED (1)</tspan></text><text class="body"><tspan x="20" y="2298">Checker exit 1</tspan></text></g>
         </svg>
         <figcaption>Tree T is built once, checked in a copy and passed unchanged to the commit operation.</figcaption>
         <details><summary>Text version</summary><ol>
           <li>Inputs are root, identity, full base commit ID, paths, source ref, proposal name, message and checker.</li>
-          <li>gate::resolve checks the discovered root, GitHub identity and base. A false precondition returns BLOCKED (3).</li>
-          <li>proposal::run and proposal_ref check local source and proposal refs. The source must point directly to the base and neither ref can be symbolic.</li>
-          <li>Git::candidate uses a temporary GIT_INDEX_FILE and read-tree, literal-pathspecs add and write-tree to form T.</li>
+          <li>gate::resolve checks the discovered root, GitHub identity and base. A false precondition returns BLOCKED (3). Failure to read the current directory returns ERROR (2).</li>
+          <li>proposal::run and proposal_ref check local source and proposal refs. The source must point directly to the base and neither ref can be symbolic. Invalid refs return BLOCKED (3); failures reading refs return ERROR (2).</li>
+          <li>Git::candidate uses a temporary GIT_INDEX_FILE and read-tree, literal-pathspecs add and write-tree to form T. Failures return ERROR (2).</li>
           <li>Git::materialize uses ls-tree -rz and one cat-file batch process. Only regular files with 644 or 755 mode are supported. A scratch directory outside the workspace has mode 0700. Unsupported entries and preparation failures return ERROR (2).</li>
           <li>gate::check runs the checker in the copy. Only PATH is inherited; HOME and TMPDIR are temporary. Stdout is discarded and stderr passed through. Exit 0 continues, exit 1 is REJECTED (1), other failures are ERROR (2).</li>
-          <li>proposal::publish calls commit-tree with T, the base and the message. A matching existing proposal returns NOOP.</li>
-          <li>Git::publish_proposal uses update-ref --stdin to verify the source and create or verify the proposal ref atomically.</li>
+          <li>proposal::publish calls commit-tree with T, the base and the message. A matching existing proposal returns NOOP. A conflicting or symbolic proposal ref returns BLOCKED (3); Git failures return ERROR (2).</li>
+          <li>Git::publish_proposal uses update-ref --stdin to verify the source and create or verify the proposal ref atomically. A detected ref change returns BLOCKED (3); other Git failures return ERROR (2).</li>
           <li>One JSON object has state, base, tree, commit and outcome. Not written by apk2: real index, working tree, ordinary branches. The checker is not prevented from writing there.</li>
         </ol></details>
       </figure>
@@ -450,96 +478,94 @@
           <li><svg class="status-icon" viewBox="0 0 20 20" aria-hidden="true"><g class="status" data-status="planned"><title>Planned</title><circle cx="10" cy="10" r="7"/></g></svg> Outline · planned</li>
         </ul>
         <figure class="sketch" id="s5">
-        <svg xmlns="http://www.w3.org/2000/svg" data-variant="wide" viewBox="0 0 960 728" role="img" aria-label="Target components and implementation status">
+        <svg xmlns="http://www.w3.org/2000/svg" data-variant="wide" viewBox="0 0 960 760" role="img" aria-label="Target components and implementation status">
           <title>Target components and implementation status</title>
           <desc>The target flow routes an agent through adapters and a hook to the core. An alternate dashed route warns about direct Git and GitHub access.</desc>
           <defs>
             <marker id="s5-wide-ink" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path class="tip ink" d="M0 0 12 6 0 12z"/></marker>
             <marker id="s5-wide-warn" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path class="tip warn" d="M0 0 12 6 0 12z"/></marker>
           </defs>
-          <rect class="frame guarantee" x="8" y="264" width="680" height="168" rx="12"/>
-          <rect class="frame trusted" x="696" y="64" width="248" height="552" rx="12"/>
-          <path class="connector " d="M336 144 V152 H120 V160" marker-end="url(#s5-wide-ink)"/>
-          <path class="connector " d="M216 188 H240" marker-end="url(#s5-wide-ink)"/>
-          <path class="connector " d="M440 184 H464" marker-end="url(#s5-wide-ink)"/>
-          <path class="connector " d="M336 216 V280" marker-end="url(#s5-wide-ink)"/>
-          <path class="connector " d="M168 416 V480" marker-end="url(#s5-wide-ink)"/>
-          <path class="connector " d="M480 416 V480" marker-end="url(#s5-wide-ink)"/>
-          <path class="connector dashed" d="M24 100 H4 V712 H512 V688" marker-end="url(#s5-wide-ink)"/>
-          <path class="connector dashed" d="M512 600 V568" marker-end="url(#s5-wide-ink)"/>
-          <path class="connector dashed warning" d="M440 104 H680 V584 H192 V600" marker-end="url(#s5-wide-warn)"/>
-          <path class="connector dashed warning" d="M80 600 V560" marker-end="url(#s5-wide-warn)"/>
-          <path class="connector dashed warning" d="M336 624 H352 V568" marker-end="url(#s5-wide-warn)"/>
+          <g class="frame guarantee" data-node="core"><rect x="32" y="384" width="640" height="144" rx="12"/>
+    <g class="box guarantee"><rect x="48" y="400" width="608" height="56" rx="8"/><text class="heading"><tspan x="60" y="423">Core</tspan></text><text class="body"><tspan x="60" y="442">Core calls: 4 planned, limit 5</tspan></text></g>
+    <g class="box guarantee" data-component="resolve" data-node="resolve"><rect x="48" y="464" width="144" height="48" rx="8"/><text class="heading"><tspan x="60" y="487">resolve</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="176" cy="483" r="7"/><path d="M176 476 A7 7 0 0 0 176 490Z"/></g></g>
+    <g class="box guarantee" data-component="lock" data-node="lock"><rect x="200" y="464" width="144" height="48" rx="8"/><text class="heading"><tspan x="212" y="487">lock</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="328" cy="483" r="7"/></g></g>
+    <g class="box guarantee" data-component="gate" data-node="gate"><rect x="352" y="464" width="144" height="48" rx="8"/><text class="heading"><tspan x="364" y="487">gate</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="480" cy="483" r="7"/><path d="M480 476 A7 7 0 0 0 480 490Z"/></g></g>
+    <g class="box guarantee" data-component="mutate" data-node="mutate"><rect x="504" y="464" width="144" height="48" rx="8"/><text class="heading"><tspan x="516" y="487">mutate</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="632" cy="483" r="7"/><path d="M632 476 A7 7 0 0 0 632 490Z"/></g></g>
+  </g>
+          <g class="frame trusted"><rect x="704" y="72" width="248" height="552" rx="12"/>
+    <g class="box "><rect x="712" y="80" width="232" height="56" rx="8"/><text class="heading"><tspan x="724" y="103">Outside the core, same </tspan><tspan x="724" y="121">program</tspan></text></g>
+    <g class="box " data-component="policy" data-node="policy"><rect x="712" y="152" width="232" height="80" rx="8"/><text class="heading"><tspan x="724" y="175">Policy in the </tspan><tspan x="724" y="193">repository</tspan></text><text class="body"><tspan x="724" y="212">TOML with known fields</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="928" cy="171" r="7"/></g></g>
+    <g class="box " data-component="check-evidence" data-node="check-evidence"><rect x="712" y="240" width="232" height="80" rx="8"/><text class="heading"><tspan x="724" y="263">Check evidence</tspan></text><text class="body"><tspan x="724" y="282">Tree, base, policy, gate, </tspan><tspan x="724" y="300">runtime inputs, result</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="928" cy="259" r="7"/><path d="M928 252 A7 7 0 0 0 928 266Z"/></g></g>
+    <g class="box " data-component="task-view" data-node="task-view"><rect x="712" y="328" width="232" height="80" rx="8"/><text class="heading"><tspan x="724" y="351">Task note → task view</tspan></text><text class="body"><tspan x="724" y="370">Generated view names its </tspan><tspan x="724" y="388">sources</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="928" cy="347" r="7"/></g></g>
+    <g class="box " data-component="computed-state" data-node="computed-state"><rect x="712" y="416" width="232" height="80" rx="8"/><text class="heading"><tspan x="724" y="439">Computed state</tspan></text><text class="body"><tspan x="724" y="458">From Git, policy and </tspan><tspan x="724" y="476">GitHub; never stored</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="928" cy="435" r="7"/></g></g>
+    <g class="box " data-component="journal" data-node="journal"><rect x="712" y="504" width="232" height="80" rx="8"/><text class="heading"><tspan x="724" y="527">Local journal</tspan></text><text class="body"><tspan x="724" y="546">Only with an apk2 push; </tspan><tspan x="724" y="564">push deferred</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="928" cy="523" r="7"/></g></g>
+  </g>
+          <g class="edge" data-from="agent" data-to="adapters" data-kind="call"><path class="connector " d="M372 160 V176" marker-end="url(#s5-wide-ink)"/></g>
+          <g class="edge" data-from="adapters" data-to="hook" data-kind="call"><path class="connector " d="M372 232 V248" marker-end="url(#s5-wide-ink)"/></g>
+          <g class="edge" data-from="hook" data-to="allowlist" data-kind="read"><path class="connector dashed" d="M464 280 H528" marker-end="url(#s5-wide-ink)"/><text class="edge-label"><tspan x="476" y="272">reads</tspan></text></g>
+          <g class="edge" data-from="hook" data-to="core" data-kind="call"><path class="connector " d="M348 312 V384" marker-end="url(#s5-wide-ink)"/><text class="edge-label"><tspan x="360" y="355">allowed path</tspan></text></g>
+          <g class="edge" data-from="mutate" data-to="gitcli" data-kind="call"><path class="connector " d="M556 512 V560 H264 V616" marker-end="url(#s5-wide-ink)"/><text class="edge-label"><tspan x="276" y="552">commit, refs</tspan></text></g>
+          <g class="edge" data-from="mutate" data-to="github" data-kind="call"><path class="connector " d="M600 512 V616" marker-end="url(#s5-wide-ink)"/><text class="edge-label"><tspan x="440" y="578">fetch, push (deferred)</tspan></text></g>
+          <g class="edge" data-from="owner" data-to="github" data-kind="call"><path class="connector " d="M120 144 V160 H24 V744 H540 V696" marker-end="url(#s5-wide-ink)"/><text class="edge-label"><tspan x="196" y="734">merges, releases, changes binding rules (planned)</tspan></text></g>
+          <g class="edge" data-from="agent" data-to="gitcli" data-kind="warn"><path class="connector dashed warning" d="M264 120 H240 V72 H12 V580 H168 V616" marker-end="url(#s5-wide-warn)"/><text class="edge-label"><tspan x="26" y="572">bypass: stopped locally only by the hook</tspan></text></g>
+          <g class="edge" data-from="agent" data-to="github" data-kind="warn"><path class="connector dashed warning" d="M480 120 H690 V644 H672" marker-end="url(#s5-wide-warn)"/><text class="edge-label"><tspan x="440" y="376">bypass: stopped only by server rules</tspan></text></g>
+          <g class="edge" data-from="core" data-to="gitcli" data-kind="read"><path class="connector dashed" d="M96 528 V648 H120" marker-end="url(#s5-wide-ink)"/><text class="edge-label"><tspan x="35" y="552">reads Git</tspan></text></g>
           <g class="box "><rect x="8" y="8" width="944" height="40" rx="8"/><text class="heading"><tspan x="20" y="31">S5 · Target components and current status</tspan></text></g>
-          <g class="box trusted" data-component="owner"><rect x="24" y="72" width="192" height="56" rx="8"/><text class="heading"><tspan x="36" y="95">Owner</tspan></text><text class="body"><tspan x="36" y="114">Architect</tspan></text><g class="status" data-status="exists"><title>Exists in v0.1.0</title><circle cx="200" cy="91" r="7"/></g></g>
-          <g class="box trusted" data-component="agent"><rect x="240" y="72" width="200" height="72" rx="8"/><text class="heading"><tspan x="252" y="95">Agent</tspan></text><text class="body"><tspan x="252" y="114">Codex, Claude Code, </tspan><tspan x="252" y="132">others</tspan></text><g class="status" data-status="exists"><title>Exists in v0.1.0</title><circle cx="424" cy="91" r="7"/></g></g>
-          <g class="box " data-component="adapters"><rect x="24" y="160" width="192" height="56" rx="8"/><text class="heading"><tspan x="36" y="183">Thin adapters per </tspan><tspan x="36" y="201">agent</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="200" cy="179" r="7"/></g></g>
-          <g class="box " data-component="hook"><rect x="240" y="160" width="200" height="56" rx="8"/><text class="heading"><tspan x="252" y="183">Local hook before </tspan><tspan x="252" y="201">each tool call</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="424" cy="179" r="7"/></g></g>
-          <g class="box " data-component="allow-list"><rect x="464" y="160" width="208" height="64" rx="8"/><text class="heading"><tspan x="476" y="183">Allow list · reads</tspan></text><text class="body"><tspan x="476" y="202">Versioned and protected</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="656" cy="179" r="7"/></g></g>
-          <g class="box guarantee"><rect x="24" y="280" width="648" height="64" rx="8"/><text class="heading"><tspan x="36" y="303">Core · allowed path</tspan></text><text class="body"><tspan x="36" y="322">Core calls: 4 planned, limit 5</tspan></text></g>
-          <g class="box guarantee" data-component="resolve"><rect x="24" y="360" width="144" height="56" rx="8"/><text class="heading"><tspan x="36" y="383">resolve</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="152" cy="379" r="7"/><path d="M152 372 A7 7 0 0 0 152 386Z"/></g></g>
-          <g class="box guarantee" data-component="lock"><rect x="192" y="360" width="144" height="56" rx="8"/><text class="heading"><tspan x="204" y="383">lock</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="320" cy="379" r="7"/></g></g>
-          <g class="box guarantee" data-component="gate"><rect x="360" y="360" width="144" height="56" rx="8"/><text class="heading"><tspan x="372" y="383">gate</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="488" cy="379" r="7"/><path d="M488 372 A7 7 0 0 0 488 386Z"/></g></g>
-          <g class="box guarantee" data-component="mutate"><rect x="528" y="360" width="144" height="56" rx="8"/><text class="heading"><tspan x="540" y="383">mutate</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="656" cy="379" r="7"/><path d="M656 372 A7 7 0 0 0 656 386Z"/></g></g>
-          <g class="box trusted" data-component="git-cli"><rect x="24" y="480" width="264" height="80" rx="8"/><text class="heading"><tspan x="36" y="503">Git CLI</tspan></text><text class="body"><tspan x="36" y="522">Local repository</tspan></text><g class="status" data-status="exists"><title>Exists in v0.1.0</title><circle cx="272" cy="499" r="7"/></g></g>
-          <g class="box warning" data-component="github"><rect x="336" y="480" width="336" height="88" rx="8"/><text class="heading"><tspan x="348" y="503">GitHub</tspan></text><text class="body"><tspan x="348" y="522">Protected main, trusted required check, </tspan><tspan x="348" y="540">owner-only merge</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="656" cy="499" r="7"/></g></g>
-          <g class="box "><rect x="704" y="72" width="232" height="56" rx="8"/><text class="heading"><tspan x="716" y="95">Outside the core, same </tspan><tspan x="716" y="113">program</tspan></text></g>
-          <g class="box " data-component="policy"><rect x="704" y="144" width="232" height="72" rx="8"/><text class="heading"><tspan x="716" y="167">Policy in the </tspan><tspan x="716" y="185">repository</tspan></text><text class="body"><tspan x="716" y="204">TOML with known fields</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="920" cy="163" r="7"/></g></g>
-          <g class="box " data-component="check-evidence"><rect x="704" y="232" width="232" height="80" rx="8"/><text class="heading"><tspan x="716" y="255">Check evidence</tspan></text><text class="body"><tspan x="716" y="274">Tree, base, policy, gate, </tspan><tspan x="716" y="292">runtime inputs, result</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="920" cy="251" r="7"/><path d="M920 244 A7 7 0 0 0 920 258Z"/></g></g>
-          <g class="box " data-component="task-view"><rect x="704" y="328" width="232" height="80" rx="8"/><text class="heading"><tspan x="716" y="351">Task note → task view</tspan></text><text class="body"><tspan x="716" y="370">Generated view names its </tspan><tspan x="716" y="388">sources</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="920" cy="347" r="7"/></g></g>
-          <g class="box " data-component="computed-state"><rect x="704" y="424" width="232" height="80" rx="8"/><text class="heading"><tspan x="716" y="447">Computed state</tspan></text><text class="body"><tspan x="716" y="466">From Git, policy and </tspan><tspan x="716" y="484">GitHub; never stored</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="920" cy="443" r="7"/></g></g>
-          <g class="box " data-component="journal"><rect x="704" y="520" width="232" height="80" rx="8"/><text class="heading"><tspan x="716" y="543">Local journal</tspan></text><text class="body"><tspan x="716" y="562">Only with an apk2 push; </tspan><tspan x="716" y="580">push deferred</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="920" cy="539" r="7"/></g></g>
-          <g class="box warning"><rect x="24" y="600" width="312" height="88" rx="8"/><text class="heading"><tspan x="36" y="623">Direct Git/GitHub bypass</tspan></text><text class="body"><tspan x="36" y="642">Stopped locally only by the hook, on </tspan><tspan x="36" y="660">GitHub only by server rules.</tspan></text></g>
-          <g class="box warning"><rect x="360" y="600" width="312" height="88" rx="8"/><text class="heading"><tspan x="372" y="623">Owner → GitHub</tspan></text><text class="body"><tspan x="372" y="642">Merges, releases, changes binding </tspan><tspan x="372" y="660">rules (planned guarantee).</tspan></text></g>
+          <g class="box trusted" data-component="owner" data-node="owner"><rect x="32" y="88" width="176" height="56" rx="8"/><text class="heading"><tspan x="44" y="111">Owner</tspan></text><text class="body"><tspan x="44" y="130">Architect</tspan></text><g class="status" data-status="exists"><title>Exists in v0.1.0</title><circle cx="192" cy="107" r="7"/></g></g>
+          <g class="box trusted" data-component="agent" data-node="agent"><rect x="264" y="88" width="216" height="72" rx="8"/><text class="heading"><tspan x="276" y="111">Agent</tspan></text><text class="body"><tspan x="276" y="130">Codex, Claude Code, </tspan><tspan x="276" y="148">others</tspan></text><g class="status" data-status="exists"><title>Exists in v0.1.0</title><circle cx="464" cy="107" r="7"/></g></g>
+          <g class="box " data-component="adapters" data-node="adapters"><rect x="264" y="176" width="216" height="56" rx="8"/><text class="heading"><tspan x="276" y="199">Thin adapters per </tspan><tspan x="276" y="217">agent</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="464" cy="195" r="7"/></g></g>
+          <g class="box " data-component="hook" data-node="hook"><rect x="232" y="248" width="232" height="64" rx="8"/><text class="heading"><tspan x="244" y="271">Local hook before each </tspan><tspan x="244" y="289">tool call</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="448" cy="267" r="7"/></g></g>
+          <g class="box " data-component="allow-list" data-node="allowlist"><rect x="528" y="248" width="152" height="72" rx="8"/><text class="heading"><tspan x="540" y="271">Allow list</tspan></text><text class="body"><tspan x="540" y="290">Versioned and </tspan><tspan x="540" y="308">protected</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="664" cy="267" r="7"/></g></g>
+          <g class="box trusted" data-component="git-cli" data-node="gitcli"><rect x="120" y="616" width="208" height="64" rx="8"/><text class="heading"><tspan x="132" y="639">Git CLI</tspan></text><text class="body"><tspan x="132" y="658">Local repository</tspan></text><g class="status" data-status="exists"><title>Exists in v0.1.0</title><circle cx="312" cy="635" r="7"/></g></g>
+          <g class="box warning" data-component="github" data-node="github"><rect x="400" y="616" width="272" height="80" rx="8"/><text class="heading"><tspan x="412" y="639">GitHub</tspan></text><text class="body"><tspan x="412" y="658">Protected main, trusted required </tspan><tspan x="412" y="676">check, owner-only merge</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="656" cy="635" r="7"/></g></g>
         </svg>
-        <svg xmlns="http://www.w3.org/2000/svg" data-variant="narrow" viewBox="0 0 360 1536" role="img" aria-label="Target components and implementation status">
+        <svg xmlns="http://www.w3.org/2000/svg" data-variant="narrow" viewBox="0 0 360 1744" role="img" aria-label="Target components and implementation status">
           <title>Target components and implementation status</title>
           <desc>The target flow routes an agent through adapters and a hook to the core. An alternate dashed route warns about direct Git and GitHub access.</desc>
           <defs>
             <marker id="s5-narrow-ink" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path class="tip ink" d="M0 0 12 6 0 12z"/></marker>
             <marker id="s5-narrow-warn" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path class="tip warn" d="M0 0 12 6 0 12z"/></marker>
           </defs>
-          <rect class="frame guarantee" x="8" y="424" width="344" height="160" rx="12"/>
-          <rect class="frame trusted" x="8" y="784" width="344" height="536" rx="12"/>
-          <path class="connector " d="M264 160 V184" marker-end="url(#s5-narrow-ink)"/>
-          <path class="connector " d="M180 248 V264" marker-end="url(#s5-narrow-ink)"/>
-          <path class="connector " d="M180 328 V344" marker-end="url(#s5-narrow-ink)"/>
-          <path class="connector " d="M180 408 V432" marker-end="url(#s5-narrow-ink)"/>
-          <path class="connector " d="M180 576 V608" marker-end="url(#s5-narrow-ink)"/>
-          <path class="connector " d="M180 672 V688" marker-end="url(#s5-narrow-ink)"/>
-          <path class="connector dashed warning" d="M352 120 H356 V1376 H336" marker-end="url(#s5-narrow-warn)"/>
-          <path class="connector dashed warning" d="M336 1360 H350 V728 H336" marker-end="url(#s5-narrow-warn)"/>
-          <path class="connector dashed warning" d="M24 1360 H12 V632 H24" marker-end="url(#s5-narrow-warn)"/>
-          <path class="connector dashed" d="M8 120 H4 V1472 H24" marker-end="url(#s5-narrow-ink)"/>
-          <path class="connector dashed" d="M336 1472 H358 V748 H336" marker-end="url(#s5-narrow-ink)"/>
+          <g class="frame guarantee" data-node="core"><rect x="24" y="464" width="312" height="224" rx="12"/>
+    <g class="box guarantee"><rect x="32" y="472" width="296" height="64" rx="8"/><text class="heading"><tspan x="44" y="495">Core</tspan></text><text class="body"><tspan x="44" y="514">Core calls: 4 planned, limit 5</tspan></text></g>
+    <g class="box guarantee" data-component="resolve" data-node="resolve"><rect x="32" y="544" width="144" height="56" rx="8"/><text class="heading"><tspan x="44" y="567">resolve</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="160" cy="563" r="7"/><path d="M160 556 A7 7 0 0 0 160 570Z"/></g></g>
+    <g class="box guarantee" data-component="lock" data-node="lock"><rect x="184" y="544" width="144" height="56" rx="8"/><text class="heading"><tspan x="196" y="567">lock</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="312" cy="563" r="7"/></g></g>
+    <g class="box guarantee" data-component="gate" data-node="gate"><rect x="32" y="608" width="144" height="56" rx="8"/><text class="heading"><tspan x="44" y="631">gate</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="160" cy="627" r="7"/><path d="M160 620 A7 7 0 0 0 160 634Z"/></g></g>
+    <g class="box guarantee" data-component="mutate" data-node="mutate"><rect x="184" y="608" width="144" height="56" rx="8"/><text class="heading"><tspan x="196" y="631">mutate</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="312" cy="627" r="7"/><path d="M312 620 A7 7 0 0 0 312 634Z"/></g></g>
+  </g>
+          <g class="frame trusted"><rect x="16" y="1200" width="328" height="528" rx="12"/>
+    <g class="box "><rect x="24" y="1208" width="312" height="48" rx="8"/><text class="heading"><tspan x="36" y="1231">Outside the core, same program</tspan></text></g>
+    <g class="box " data-component="policy" data-node="policy"><rect x="24" y="1264" width="312" height="80" rx="8"/><text class="heading"><tspan x="36" y="1287">Policy in the repository</tspan></text><text class="body"><tspan x="36" y="1306">TOML with known fields</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="320" cy="1283" r="7"/></g></g>
+    <g class="box " data-component="check-evidence" data-node="check-evidence"><rect x="24" y="1352" width="312" height="80" rx="8"/><text class="heading"><tspan x="36" y="1375">Check evidence</tspan></text><text class="body"><tspan x="36" y="1394">Tree, base, policy, gate, runtime </tspan><tspan x="36" y="1412">inputs, result</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="320" cy="1371" r="7"/><path d="M320 1364 A7 7 0 0 0 320 1378Z"/></g></g>
+    <g class="box " data-component="task-view" data-node="task-view"><rect x="24" y="1440" width="312" height="80" rx="8"/><text class="heading"><tspan x="36" y="1463">Task note → task view</tspan></text><text class="body"><tspan x="36" y="1482">Generated view names its sources</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="320" cy="1459" r="7"/></g></g>
+    <g class="box " data-component="computed-state" data-node="computed-state"><rect x="24" y="1528" width="312" height="80" rx="8"/><text class="heading"><tspan x="36" y="1551">Computed state</tspan></text><text class="body"><tspan x="36" y="1570">From Git, policy and GitHub; never </tspan><tspan x="36" y="1588">stored</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="320" cy="1547" r="7"/></g></g>
+    <g class="box " data-component="journal" data-node="journal"><rect x="24" y="1616" width="312" height="80" rx="8"/><text class="heading"><tspan x="36" y="1639">Local journal</tspan></text><text class="body"><tspan x="36" y="1658">Only with an apk2 push; push deferred</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="320" cy="1635" r="7"/></g></g>
+  </g>
+          <g class="edge" data-from="agent" data-to="adapters" data-kind="call"><path class="connector " d="M252 160 V184" marker-end="url(#s5-narrow-ink)"/></g>
+          <g class="edge" data-from="adapters" data-to="hook" data-kind="call"><path class="connector " d="M164 240 V256" marker-end="url(#s5-narrow-ink)"/></g>
+          <g class="edge" data-from="hook" data-to="allowlist" data-kind="read"><path class="connector dashed" d="M192 320 V348 H244 V376" marker-end="url(#s5-narrow-ink)"/><text class="edge-label"><tspan x="198" y="340">reads</tspan></text></g>
+          <g class="edge" data-from="hook" data-to="core" data-kind="call"><path class="connector " d="M96 320 V464" marker-end="url(#s5-narrow-ink)"/><text class="edge-label"><tspan x="35" y="416">allowed path</tspan></text></g>
+          <g class="edge" data-from="mutate" data-to="gitcli" data-kind="call"><path class="connector " d="M240 664 V776" marker-end="url(#s5-narrow-ink)"/><text class="edge-label"><tspan x="145" y="734">commit, refs</tspan></text></g>
+          <g class="edge" data-from="mutate" data-to="github" data-kind="call"><path class="connector " d="M304 664 V696 H340 V926 H244 V976" marker-end="url(#s5-narrow-ink)"/><text class="edge-label"><tspan x="171" y="910">fetch, push (deferred)</tspan></text></g>
+          <g class="edge" data-from="owner" data-to="github" data-kind="call"><path class="connector " d="M24 116 H8 V1144 H104 V1056" marker-end="url(#s5-narrow-ink)"/><text class="edge-label"><tspan x="30" y="1110">merges, releases, changes binding rules </tspan><tspan x="30" y="1128">(planned)</tspan></text></g>
+          <g class="edge" data-from="agent" data-to="gitcli" data-kind="warn"><path class="connector dashed warning" d="M168 126 H152 V168 H16 V808 H32" marker-end="url(#s5-narrow-warn)"/><text class="edge-label"><tspan x="36" y="764">bypass: stopped locally only by the hook</tspan></text></g>
+          <g class="edge" data-from="agent" data-to="github" data-kind="warn"><path class="connector dashed warning" d="M336 124 H352 V1016 H328" marker-end="url(#s5-narrow-warn)"/><text class="edge-label"><tspan x="82" y="870">bypass: stopped only by server rules</tspan></text></g>
+          <g class="edge" data-from="core" data-to="gitcli" data-kind="read"><path class="connector dashed" d="M84 688 V776" marker-end="url(#s5-narrow-ink)"/><text class="edge-label"><tspan x="96" y="710">reads Git</tspan></text></g>
           <g class="box "><rect x="8" y="8" width="344" height="56" rx="8"/><text class="heading"><tspan x="20" y="31">S5 · Target components and current </tspan><tspan x="20" y="49">status</tspan></text></g>
-          <g class="box trusted" data-component="owner"><rect x="8" y="88" width="152" height="64" rx="8"/><text class="heading"><tspan x="20" y="111">Owner</tspan></text><text class="body"><tspan x="20" y="130">Architect</tspan></text><g class="status" data-status="exists"><title>Exists in v0.1.0</title><circle cx="144" cy="107" r="7"/></g></g>
-          <g class="box trusted" data-component="agent"><rect x="184" y="88" width="168" height="72" rx="8"/><text class="heading"><tspan x="196" y="111">Agent</tspan></text><text class="body"><tspan x="196" y="130">Codex, Claude </tspan><tspan x="196" y="148">Code, others</tspan></text><g class="status" data-status="exists"><title>Exists in v0.1.0</title><circle cx="336" cy="107" r="7"/></g></g>
-          <g class="box " data-component="adapters"><rect x="24" y="184" width="312" height="64" rx="8"/><text class="heading"><tspan x="36" y="207">Thin adapters per agent</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="320" cy="203" r="7"/></g></g>
-          <g class="box " data-component="hook"><rect x="24" y="264" width="312" height="64" rx="8"/><text class="heading"><tspan x="36" y="287">Local hook before each tool call</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="320" cy="283" r="7"/></g></g>
-          <g class="box " data-component="allow-list"><rect x="24" y="344" width="312" height="64" rx="8"/><text class="heading"><tspan x="36" y="367">Allow list · reads</tspan></text><text class="body"><tspan x="36" y="386">Versioned and protected</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="320" cy="363" r="7"/></g></g>
-          <g class="box guarantee"><rect x="16" y="432" width="328" height="64" rx="8"/><text class="heading"><tspan x="28" y="455">Core · allowed path</tspan></text><text class="body"><tspan x="28" y="474">Core calls: 4 planned, limit 5</tspan></text></g>
-          <g class="box guarantee" data-component="resolve"><rect x="8" y="512" width="80" height="64" rx="8"/><text class="heading"><tspan x="20" y="535">resolve</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="72" cy="558" r="7"/><path d="M72 551 A7 7 0 0 0 72 565Z"/></g></g>
-          <g class="box guarantee" data-component="lock"><rect x="96" y="512" width="80" height="64" rx="8"/><text class="heading"><tspan x="108" y="535">lock</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="160" cy="558" r="7"/></g></g>
-          <g class="box guarantee" data-component="gate"><rect x="184" y="512" width="80" height="64" rx="8"/><text class="heading"><tspan x="196" y="535">gate</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="248" cy="558" r="7"/><path d="M248 551 A7 7 0 0 0 248 565Z"/></g></g>
-          <g class="box guarantee" data-component="mutate"><rect x="272" y="512" width="80" height="64" rx="8"/><text class="heading"><tspan x="284" y="535">mutate</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="336" cy="558" r="7"/><path d="M336 551 A7 7 0 0 0 336 565Z"/></g></g>
-          <g class="box trusted" data-component="git-cli"><rect x="24" y="608" width="312" height="64" rx="8"/><text class="heading"><tspan x="36" y="631">Git CLI</tspan></text><text class="body"><tspan x="36" y="650">Local repository</tspan></text><g class="status" data-status="exists"><title>Exists in v0.1.0</title><circle cx="320" cy="627" r="7"/></g></g>
-          <g class="box warning" data-component="github"><rect x="24" y="688" width="312" height="80" rx="8"/><text class="heading"><tspan x="36" y="711">GitHub</tspan></text><text class="body"><tspan x="36" y="730">Protected main, trusted required </tspan><tspan x="36" y="748">check, owner-only merge</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="320" cy="707" r="7"/></g></g>
-          <g class="box "><rect x="16" y="792" width="328" height="48" rx="8"/><text class="heading"><tspan x="28" y="815">Outside the core, same program</tspan></text></g>
-          <g class="box " data-component="policy"><rect x="16" y="856" width="328" height="72" rx="8"/><text class="heading"><tspan x="28" y="879">Policy in the repository</tspan></text><text class="body"><tspan x="28" y="898">TOML with known fields</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="328" cy="875" r="7"/></g></g>
-          <g class="box " data-component="check-evidence"><rect x="16" y="944" width="328" height="80" rx="8"/><text class="heading"><tspan x="28" y="967">Check evidence</tspan></text><text class="body"><tspan x="28" y="986">Tree, base, policy, gate, runtime </tspan><tspan x="28" y="1004">inputs, result</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="328" cy="963" r="7"/><path d="M328 956 A7 7 0 0 0 328 970Z"/></g></g>
-          <g class="box " data-component="task-view"><rect x="16" y="1040" width="328" height="80" rx="8"/><text class="heading"><tspan x="28" y="1063">Task note → task view</tspan></text><text class="body"><tspan x="28" y="1082">Generated view names its sources</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="328" cy="1059" r="7"/></g></g>
-          <g class="box " data-component="computed-state"><rect x="16" y="1136" width="328" height="80" rx="8"/><text class="heading"><tspan x="28" y="1159">Computed state</tspan></text><text class="body"><tspan x="28" y="1178">From Git, policy and GitHub; never </tspan><tspan x="28" y="1196">stored</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="328" cy="1155" r="7"/></g></g>
-          <g class="box " data-component="journal"><rect x="16" y="1232" width="328" height="80" rx="8"/><text class="heading"><tspan x="28" y="1255">Local journal</tspan></text><text class="body"><tspan x="28" y="1274">Only with an apk2 push; push deferred</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="328" cy="1251" r="7"/></g></g>
-          <g class="box warning"><rect x="24" y="1336" width="312" height="80" rx="8"/><text class="heading"><tspan x="36" y="1359">Direct Git/GitHub bypass</tspan></text><text class="body"><tspan x="36" y="1378">Stopped locally only by the hook, on </tspan><tspan x="36" y="1396">GitHub only by server rules.</tspan></text></g>
-          <g class="box warning"><rect x="24" y="1432" width="312" height="88" rx="8"/><text class="heading"><tspan x="36" y="1455">Owner → GitHub</tspan></text><text class="body"><tspan x="36" y="1474">Merges, releases, changes binding </tspan><tspan x="36" y="1492">rules (planned guarantee).</tspan></text></g>
+          <g class="box trusted" data-component="owner" data-node="owner"><rect x="24" y="88" width="120" height="56" rx="8"/><text class="heading"><tspan x="36" y="111">Owner</tspan></text><text class="body"><tspan x="36" y="130">Architect</tspan></text><g class="status" data-status="exists"><title>Exists in v0.1.0</title><circle cx="128" cy="107" r="7"/></g></g>
+          <g class="box trusted" data-component="agent" data-node="agent"><rect x="168" y="88" width="168" height="72" rx="8"/><text class="heading"><tspan x="180" y="111">Agent</tspan></text><text class="body"><tspan x="180" y="130">Codex, Claude </tspan><tspan x="180" y="148">Code, others</tspan></text><g class="status" data-status="exists"><title>Exists in v0.1.0</title><circle cx="320" cy="107" r="7"/></g></g>
+          <g class="box " data-component="adapters" data-node="adapters"><rect x="96" y="184" width="224" height="56" rx="8"/><text class="heading"><tspan x="108" y="207">Thin adapters per </tspan><tspan x="108" y="225">agent</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="304" cy="203" r="7"/></g></g>
+          <g class="box " data-component="hook" data-node="hook"><rect x="32" y="256" width="200" height="64" rx="8"/><text class="heading"><tspan x="44" y="279">Local hook before </tspan><tspan x="44" y="297">each tool call</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="216" cy="275" r="7"/></g></g>
+          <g class="box " data-component="allow-list" data-node="allowlist"><rect x="152" y="376" width="184" height="72" rx="8"/><text class="heading"><tspan x="164" y="399">Allow list</tspan></text><text class="body"><tspan x="164" y="418">Versioned and </tspan><tspan x="164" y="436">protected</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="320" cy="395" r="7"/></g></g>
+          <g class="box trusted" data-component="git-cli" data-node="gitcli"><rect x="32" y="776" width="296" height="56" rx="8"/><text class="heading"><tspan x="44" y="799">Git CLI</tspan></text><text class="body"><tspan x="44" y="818">Local repository</tspan></text><g class="status" data-status="exists"><title>Exists in v0.1.0</title><circle cx="312" cy="795" r="7"/></g></g>
+          <g class="box warning" data-component="github" data-node="github"><rect x="32" y="976" width="296" height="80" rx="8"/><text class="heading"><tspan x="44" y="999">GitHub</tspan></text><text class="body"><tspan x="44" y="1018">Protected main, trusted required </tspan><tspan x="44" y="1036">check, owner-only merge</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="312" cy="995" r="7"/></g></g>
         </svg>
         <figcaption>Fassung 3 places four calls in the core and keeps policy, views and computed state in the same program outside it.</figcaption>
         <details><summary>Text version</summary><ol>
           <li>Exists in v0.1.0: the owner and an agent can use the Git CLI. The current CLI names no agent.</li>
           <li>Planned: thin adapters for Codex, Claude Code and other agents; a local hook before each tool call reads a protected allow list in Git.</li>
           <li>The allowed path leads to four planned core calls, within a limit of five. resolve is partial (internal, no policy); lock is planned; gate is partial (one checker, no policy table or before/after check); mutate is partial (propose writes a local proposal ref, with no branch move or push).</li>
-          <li>The Git CLI works with the local repository. Protected main, a trusted required check and owner-only merge on GitHub are planned and not demonstrated.</li>
+          <li>The core reads from the local repository through the Git CLI. mutate uses the Git CLI for commits and refs and is the only core call with network access in Fassung 3. Its push is deferred. Protected main, a trusted required check and owner-only merge on GitHub are planned and not demonstrated.</li>
           <li>Planned outside the core, in the same program: repository TOML policy, a task note that yields a view with sources, and state computed from Git, policy and GitHub that is never stored.</li>
           <li>Check evidence is partial. The current evidence contains the tree, base and state. The target adds policy, gate definition and runtime inputs.</li>
           <li>The local journal is planned only if apk2 offers a push. The owner deferred apk2-owned push on 26 November 2026.</li>
@@ -555,18 +581,18 @@
             <marker id="s6-wide-warn" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path class="tip warn" d="M0 0 12 6 0 12z"/></marker>
           </defs>
           <g class="box "><rect x="8" y="8" width="944" height="48" rx="8"/><text class="heading"><tspan x="20" y="31">S6 · Guarantees by layer</tspan></text></g>
-          <g class="box trusted"><rect x="8" y="72" width="184" height="96" rx="8"/><text class="heading"><tspan x="20" y="95">Local hook</tspan></text></g>
+          <g class="box trusted" data-node="hook"><rect x="8" y="72" width="184" height="96" rx="8"/><text class="heading"><tspan x="20" y="95">Local hook</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="176" cy="91" r="7"/></g></g>
           <g class="box guarantee"><rect x="208" y="72" width="360" height="96" rx="8"/><text class="heading"><tspan x="220" y="95">Guarantees</tspan></text><text class="body"><tspan x="220" y="114">Catches accidental violations in supported </tspan><tspan x="220" y="132">agents.</tspan></text></g>
-          <g class="box warning"><rect x="584" y="72" width="368" height="96" rx="8"/><text class="heading"><tspan x="596" y="95">Does not guarantee</tspan></text><text class="body"><tspan x="596" y="114">Prevents bypass via a subprocess, alias or </tspan><tspan x="596" y="132">other tool.</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="936" cy="91" r="7"/></g></g>
-          <g class="box trusted"><rect x="8" y="184" width="184" height="96" rx="8"/><text class="heading"><tspan x="20" y="207">Core</tspan></text></g>
+          <g class="box warning"><rect x="584" y="72" width="368" height="96" rx="8"/><text class="heading"><tspan x="596" y="95">Does not guarantee</tspan></text><text class="body"><tspan x="596" y="114">Prevents bypass via a subprocess, alias or </tspan><tspan x="596" y="132">other tool.</tspan></text></g>
+          <g class="box trusted" data-node="core"><rect x="8" y="184" width="184" height="96" rx="8"/><text class="heading"><tspan x="20" y="207">Core</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="176" cy="203" r="7"/><path d="M176 196 A7 7 0 0 0 176 210Z"/></g></g>
           <g class="box guarantee"><rect x="208" y="184" width="360" height="96" rx="8"/><text class="heading"><tspan x="220" y="207">Guarantees</tspan></text><text class="body"><tspan x="220" y="226">Checks operations that are routed through the </tspan><tspan x="220" y="244">core.</tspan></text></g>
-          <g class="box warning"><rect x="584" y="184" width="368" height="96" rx="8"/><text class="heading"><tspan x="596" y="207">Does not guarantee</tspan></text><text class="body"><tspan x="596" y="226">Controls operations that bypass the core.</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="936" cy="203" r="7"/><path d="M936 196 A7 7 0 0 0 936 210Z"/></g></g>
-          <g class="box trusted"><rect x="8" y="296" width="184" height="96" rx="8"/><text class="heading"><tspan x="20" y="319">Agent environment</tspan></text></g>
+          <g class="box warning"><rect x="584" y="184" width="368" height="96" rx="8"/><text class="heading"><tspan x="596" y="207">Does not guarantee</tspan></text><text class="body"><tspan x="596" y="226">Controls operations that bypass the core.</tspan></text></g>
+          <g class="box trusted" data-node="environment"><rect x="8" y="296" width="184" height="96" rx="8"/><text class="heading"><tspan x="20" y="319">Agent environment</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="176" cy="315" r="7"/></g></g>
           <g class="box guarantee"><rect x="208" y="296" width="360" height="96" rx="8"/><text class="heading"><tspan x="220" y="319">Guarantees</tspan></text><text class="body"><tspan x="220" y="338">A separate, limited agent identity.</tspan></text></g>
-          <g class="box warning"><rect x="584" y="296" width="368" height="96" rx="8"/><text class="heading"><tspan x="596" y="319">Does not guarantee</tspan></text><text class="body"><tspan x="596" y="338">Separation if an agent can reach the owner&#x27;s </tspan><tspan x="596" y="356">credentials.</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="936" cy="315" r="7"/></g></g>
-          <g class="box trusted"><rect x="8" y="408" width="184" height="96" rx="8"/><text class="heading"><tspan x="20" y="431">GitHub rules</tspan></text></g>
+          <g class="box warning"><rect x="584" y="296" width="368" height="96" rx="8"/><text class="heading"><tspan x="596" y="319">Does not guarantee</tspan></text><text class="body"><tspan x="596" y="338">Separation if an agent can reach the owner&#x27;s </tspan><tspan x="596" y="356">credentials.</tspan></text></g>
+          <g class="box trusted" data-node="github"><rect x="8" y="408" width="184" height="96" rx="8"/><text class="heading"><tspan x="20" y="431">GitHub rules</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="176" cy="427" r="7"/></g></g>
           <g class="box guarantee"><rect x="208" y="408" width="360" height="96" rx="8"/><text class="heading"><tspan x="220" y="431">Guarantees</tspan></text><text class="body"><tspan x="220" y="450">Owner-only merge, rule changes and </tspan><tspan x="220" y="468">publication, once verified.</tspan></text></g>
-          <g class="box warning"><rect x="584" y="408" width="368" height="96" rx="8"/><text class="heading"><tspan x="596" y="431">Does not guarantee</tspan></text><text class="body"><tspan x="596" y="450">Prevention of a push that already reached a </tspan><tspan x="596" y="468">work branch.</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="936" cy="427" r="7"/></g></g>
+          <g class="box warning"><rect x="584" y="408" width="368" height="96" rx="8"/><text class="heading"><tspan x="596" y="431">Does not guarantee</tspan></text><text class="body"><tspan x="596" y="450">Prevention of a push that already reached a </tspan><tspan x="596" y="468">work branch.</tspan></text></g>
           <g class="box warning"><rect x="8" y="520" width="944" height="64" rx="8"/><text class="heading"><tspan x="20" y="543">Hard boundary only at GitHub, and only with separate credentials.</tspan></text></g>
         </svg>
         <svg xmlns="http://www.w3.org/2000/svg" data-variant="narrow" viewBox="0 0 360 1048" role="img" aria-label="Four guarantee layers in Fassung 3">
@@ -577,16 +603,16 @@
             <marker id="s6-narrow-warn" viewBox="0 0 12 12" refX="12" refY="6" markerWidth="6" markerHeight="6" orient="auto"><path class="tip warn" d="M0 0 12 6 0 12z"/></marker>
           </defs>
           <g class="box "><rect x="8" y="8" width="344" height="48" rx="8"/><text class="heading"><tspan x="20" y="31">S6 · Guarantees by layer</tspan></text></g>
-          <g class="box trusted"><rect x="8" y="72" width="344" height="48" rx="8"/><text class="heading"><tspan x="20" y="95">Local hook</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="336" cy="91" r="7"/></g></g>
+          <g class="box trusted" data-node="hook"><rect x="8" y="72" width="344" height="48" rx="8"/><text class="heading"><tspan x="20" y="95">Local hook</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="336" cy="91" r="7"/></g></g>
           <g class="box guarantee"><rect x="8" y="128" width="344" height="72" rx="8"/><text class="heading"><tspan x="20" y="151">Guarantees</tspan></text><text class="body"><tspan x="20" y="170">Catches accidental violations in supported </tspan><tspan x="20" y="188">agents.</tspan></text></g>
           <g class="box warning"><rect x="8" y="208" width="344" height="72" rx="8"/><text class="heading"><tspan x="20" y="231">Does not guarantee</tspan></text><text class="body"><tspan x="20" y="250">Prevents bypass via a subprocess, alias or </tspan><tspan x="20" y="268">other tool.</tspan></text></g>
-          <g class="box trusted"><rect x="8" y="296" width="344" height="48" rx="8"/><text class="heading"><tspan x="20" y="319">Core</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="336" cy="315" r="7"/><path d="M336 308 A7 7 0 0 0 336 322Z"/></g></g>
+          <g class="box trusted" data-node="core"><rect x="8" y="296" width="344" height="48" rx="8"/><text class="heading"><tspan x="20" y="319">Core</tspan></text><g class="status" data-status="partial"><title>Partial in v0.1.0</title><circle cx="336" cy="315" r="7"/><path d="M336 308 A7 7 0 0 0 336 322Z"/></g></g>
           <g class="box guarantee"><rect x="8" y="352" width="344" height="72" rx="8"/><text class="heading"><tspan x="20" y="375">Guarantees</tspan></text><text class="body"><tspan x="20" y="394">Checks operations that are routed through </tspan><tspan x="20" y="412">the core.</tspan></text></g>
           <g class="box warning"><rect x="8" y="432" width="344" height="72" rx="8"/><text class="heading"><tspan x="20" y="455">Does not guarantee</tspan></text><text class="body"><tspan x="20" y="474">Controls operations that bypass the core.</tspan></text></g>
-          <g class="box trusted"><rect x="8" y="520" width="344" height="48" rx="8"/><text class="heading"><tspan x="20" y="543">Agent environment</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="336" cy="539" r="7"/></g></g>
+          <g class="box trusted" data-node="environment"><rect x="8" y="520" width="344" height="48" rx="8"/><text class="heading"><tspan x="20" y="543">Agent environment</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="336" cy="539" r="7"/></g></g>
           <g class="box guarantee"><rect x="8" y="576" width="344" height="72" rx="8"/><text class="heading"><tspan x="20" y="599">Guarantees</tspan></text><text class="body"><tspan x="20" y="618">A separate, limited agent identity.</tspan></text></g>
           <g class="box warning"><rect x="8" y="656" width="344" height="72" rx="8"/><text class="heading"><tspan x="20" y="679">Does not guarantee</tspan></text><text class="body"><tspan x="20" y="698">Separation if an agent can reach the </tspan><tspan x="20" y="716">owner&#x27;s credentials.</tspan></text></g>
-          <g class="box trusted"><rect x="8" y="744" width="344" height="48" rx="8"/><text class="heading"><tspan x="20" y="767">GitHub rules</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="336" cy="763" r="7"/></g></g>
+          <g class="box trusted" data-node="github"><rect x="8" y="744" width="344" height="48" rx="8"/><text class="heading"><tspan x="20" y="767">GitHub rules</tspan></text><g class="status" data-status="planned"><title>Planned</title><circle cx="336" cy="763" r="7"/></g></g>
           <g class="box guarantee"><rect x="8" y="800" width="344" height="72" rx="8"/><text class="heading"><tspan x="20" y="823">Guarantees</tspan></text><text class="body"><tspan x="20" y="842">Owner-only merge, rule changes and </tspan><tspan x="20" y="860">publication, once verified.</tspan></text></g>
           <g class="box warning"><rect x="8" y="880" width="344" height="72" rx="8"/><text class="heading"><tspan x="20" y="903">Does not guarantee</tspan></text><text class="body"><tspan x="20" y="922">Prevention of a push that already reached </tspan><tspan x="20" y="940">a work branch.</tspan></text></g>
           <g class="box warning"><rect x="8" y="968" width="344" height="64" rx="8"/><text class="heading"><tspan x="20" y="991">Hard boundary only at GitHub, and only </tspan><tspan x="20" y="1009">with separate credentials.</tspan></text></g>
