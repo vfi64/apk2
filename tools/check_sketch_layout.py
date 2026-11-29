@@ -32,6 +32,31 @@ CHECK_LAYOUT = r"""
     return a.x < b.x + b.width && b.x < a.x + a.width &&
       a.y < b.y + b.height && b.y < a.y + a.height;
   }
+  function pathSegments(path) {
+    // Diagram edges use one absolute move followed by horizontal and vertical segments.
+    const [move, ...commands] = path.getAttribute("d").trim().split(/(?=[A-Za-z])/);
+    let [x, y] = move.slice(1).trim().split(/[ ,]+/).map(Number);
+    if (!move.startsWith("M") || !Number.isFinite(x) || !Number.isFinite(y)) {
+      throw new Error("Invalid edge start: " + move);
+    }
+    return commands.map(command => {
+      const coordinate = Number(command.slice(1).trim());
+      if (!/^[HV]/.test(command) || !Number.isFinite(coordinate)) {
+        throw new Error("Unsupported edge segment: " + command);
+      }
+      const nextX = command[0] === "H" ? coordinate : x;
+      const nextY = command[0] === "V" ? coordinate : y;
+      const segment = [Math.min(x, nextX), Math.min(y, nextY),
+                       Math.max(x, nextX), Math.max(y, nextY)];
+      x = nextX;
+      y = nextY;
+      return segment;
+    });
+  }
+  function intersectsLabel([left, top, right, bottom], label, margin) {
+    return right >= label.x - margin && left <= label.x + label.width + margin &&
+      bottom >= label.y - margin && top <= label.y + label.height + margin;
+  }
   function onBorder(point, rect) {
     const inX = point.x >= rect.x && point.x <= rect.x + rect.width;
     const inY = point.y >= rect.y && point.y <= rect.y + rect.height;
@@ -62,8 +87,10 @@ CHECK_LAYOUT = r"""
     }
     const nodes = new Map([...svg.querySelectorAll("g[data-node]")].map(group =>
       [group.dataset.node, group.querySelector(":scope > rect").getBBox()]));
+    const edgeSegments = new Map();
     for (const edge of svg.querySelectorAll("g.edge")) {
       const path = edge.querySelector("path");
+      edgeSegments.set(edge, pathSegments(path));
       const source = nodes.get(edge.dataset.from);
       const target = nodes.get(edge.dataset.to);
       if (!source || !target || !onBorder(path.getPointAtLength(0), source) ||
@@ -71,6 +98,8 @@ CHECK_LAYOUT = r"""
         problems.push(figure.id + ": arrow misses " + edge.dataset.from + " → " + edge.dataset.to);
       }
     }
+    const svgScale = svg.getScreenCTM();
+    const margin = 2 / Math.hypot(svgScale.a, svgScale.b);
     const textBounds = new Map(texts.map(text => [text, text.getBBox()]));
     for (const text of texts) {
       labels++;
@@ -83,6 +112,13 @@ CHECK_LAYOUT = r"""
         }
         if (texts.some(other => other !== text && overlaps(bounds, textBounds.get(other)))) {
           problems.push(message + " overlaps a label");
+        }
+        const ownEdge = text.closest("g.edge");
+        for (const [edge, segments] of edgeSegments) {
+          if (edge !== ownEdge && segments.some(segment => intersectsLabel(segment, bounds, margin))) {
+            problems.push(message + " within 2 CSS px of edge " +
+              edge.dataset.from + " → " + edge.dataset.to);
+          }
         }
       } else {
         const box = text.closest("g.box")?.querySelector("rect");
