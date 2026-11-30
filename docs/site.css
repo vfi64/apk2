@@ -84,18 +84,20 @@ nav a:hover { text-decoration: underline; }
 .sketch summary { cursor: pointer; color: var(--accent); font-weight: 700; }
 .sketch ol { padding-inline-start: 1.45rem; }
 .sketch li + li { margin-top: .42rem; }
-.sketch .box > rect, .sketch .frame { fill: var(--paper); stroke: var(--line); }
-.sketch .guarantee > rect, .sketch .frame.guarantee { fill: var(--pale); stroke: var(--accent); }
+.sketch .box > rect, .sketch rect.frame, .sketch g.frame > rect { fill: var(--paper); stroke: var(--line); }
+.sketch .guarantee > rect, .sketch rect.frame.guarantee, .sketch g.frame.guarantee > rect { fill: var(--pale); stroke: var(--accent); }
 .sketch .tree-badge > rect { fill: var(--mint); stroke: var(--accent); }
-.sketch .trusted > rect, .sketch .frame.trusted { fill: var(--neutral); stroke: var(--muted); }
+.sketch .trusted > rect, .sketch rect.frame.trusted, .sketch g.frame.trusted > rect { fill: var(--neutral); stroke: var(--muted); }
 .sketch .warning > rect { fill: var(--white); stroke: var(--warning); }
-.sketch .frame { stroke-dasharray: 4 3; }
+.sketch rect.frame, .sketch g.frame > rect { stroke-dasharray: 4 3; }
 .sketch .connector { fill: none; stroke: var(--ink); stroke-width: 1.65; }
 .sketch .connector.warning { stroke: var(--warning); }
 .sketch .connector.dashed { stroke-dasharray: 5 4; }
 .sketch .tip.ink { fill: var(--ink); }
 .sketch .tip.warn { fill: var(--warning); }
 .sketch text { fill: var(--ink); font-size: 14px; }
+.sketch .edge-label { paint-order: stroke; stroke: var(--white); stroke-width: 4px; stroke-linejoin: round; }
+.sketch [data-kind="warn"] .edge-label { fill: var(--warning); }
 .sketch .heading { font-weight: 700; }
 .sketch .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; }
 .status circle { fill: none; stroke: var(--accent); stroke-width: 1.75; }

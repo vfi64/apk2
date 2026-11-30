@@ -202,6 +202,89 @@ class SiteContractTests(unittest.TestCase):
             if mark.attrs["data-status"] == "partial":
                 self.assertTrue(list(mark.descendants("path")))
 
+    def test_context_and_target_draw_exact_relationships(self):
+        expected = {
+            "s1": {
+                ("agent", "apk2", "call"): "--root --identity --base --path … -- checker",
+                ("apk2", "repo", "write"): "writes objects and proposal ref",
+                ("apk2", "checker", "call"): "runs it in a copy of tree T",
+                ("checker", "repo", "warn"): "may write to the checkout; not detected in v0.1.0",
+                ("owner", "repo", "read"): "reviews the proposal",
+                ("owner", "github", "call"): "transfers, merges",
+                ("agent", "github", "warn"): "bypass with owner credentials",
+            },
+            "s5": {
+                ("agent", "adapters", "call"): "",
+                ("adapters", "hook", "call"): "",
+                ("hook", "allowlist", "read"): "reads",
+                ("hook", "core", "call"): "allowed path",
+                ("mutate", "gitcli", "call"): "commit, refs",
+                ("mutate", "github", "call"): "fetch, push (deferred)",
+                ("owner", "github", "call"): "merges, releases, changes binding rules (planned)",
+                ("agent", "gitcli", "warn"): "bypass: stopped locally only by the hook",
+                ("agent", "github", "warn"): "bypass: stopped only by server rules",
+                ("core", "gitcli", "read"): "reads Git",
+            },
+        }
+        for figure, relationships in expected.items():
+            for svg in self.ids[figure].descendants("svg"):
+                with self.subTest(figure=figure, variant=svg.attrs["data-variant"]):
+                    nodes = {group.attrs.get("data-node") for group in svg.descendants("g")}
+                    observed = {}
+                    for edge in svg.descendants("g"):
+                        if edge.attrs.get("class") != "edge":
+                            continue
+                        key = tuple(edge.attrs[name] for name in ("data-from", "data-to", "data-kind"))
+                        self.assertLessEqual(set(key[:2]), nodes)
+                        self.assertNotIn(key, observed)
+                        self.assertTrue(next(edge.descendants("path")).attrs.get("marker-end"))
+                        labels = list(edge.descendants("text"))
+                        for label in labels:
+                            self.assertEqual(label.attrs.get("class"), "edge-label")
+                        observed[key] = "".join(label.text() for label in labels)
+                    self.assertEqual(observed, relationships)
+
+    def test_relationships_are_not_box_titles(self):
+        for figure in ("s1", "s5"):
+            for group in self.ids[figure].descendants("g"):
+                if "box" not in group.attrs.get("class", "").split():
+                    continue
+                title = next(group.descendants("text")).text()
+                with self.subTest(figure=figure, title=title):
+                    if title != "Task note → task view":
+                        self.assertNotIn("→", title)
+
+    def test_proposal_sketch_draws_abort_paths(self):
+        expected = {
+            ("2", "BLOCKED"), ("2", "ERROR"), ("3", "BLOCKED"), ("3", "ERROR"),
+            ("4", "ERROR"), ("5", "ERROR"), ("6", "ERROR"), ("6", "REJECTED"),
+            ("7", "BLOCKED"), ("7", "ERROR"), ("8", "BLOCKED"), ("8", "ERROR"),
+        }
+        for svg in self.ids["s2"].descendants("svg"):
+            with self.subTest(variant=svg.attrs["data-variant"]):
+                exits = [path for path in svg.descendants("path") if "data-abort" in path.attrs]
+                actual = [(path.attrs["data-step"], path.attrs["data-abort"]) for path in exits]
+                self.assertCountEqual(actual, expected)
+                self.assertTrue(all(path.attrs.get("marker-end") for path in exits))
+
+    def test_layer_status_is_inside_the_layer_name(self):
+        expected = {"hook": "planned", "core": "partial",
+                    "environment": "planned", "github": "planned"}
+        for svg in self.ids["s6"].descendants("svg"):
+            with self.subTest(variant=svg.attrs["data-variant"]):
+                marks = [group for group in svg.descendants("g")
+                         if group.attrs.get("class") == "status"]
+                owners = {}
+                for group in svg.descendants("g"):
+                    node = group.attrs.get("data-node")
+                    if node and "box" in group.attrs.get("class", "").split():
+                        for mark in group.descendants("g"):
+                            if mark in marks:
+                                self.assertNotIn(node, owners)
+                                owners[node] = mark.attrs["data-status"]
+                self.assertEqual(len(marks), len(expected))
+                self.assertEqual(owners, expected)
+
     def test_source_checkout_warning(self):
         self.assertNotIn("apk2 leaves the source checkout and index intact", self.page.text())
         self.assertIn("does not detect", self.ids["s1"].text())
