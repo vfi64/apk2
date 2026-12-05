@@ -116,6 +116,7 @@ pub fn resolve(request: &Request) -> Result<Workspace, Failure> {
 pub fn check(workspace: &Workspace, request: &Request) -> Result<Report, Failure> {
     let git = workspace.git();
     let scratch = Scratch::new(&workspace.root)?;
+    let before = git.checkout_snapshot(scratch.path())?;
     let index = scratch.path().join("index");
     let tree = git.candidate(&workspace.base, &request.paths, &index)?;
     let checkout = scratch.path().join("checkout");
@@ -139,7 +140,33 @@ pub fn check(workspace: &Workspace, request: &Request) -> Result<Report, Failure
         .stderr(Stdio::inherit())
         .status();
 
-    let state = match status {
+    let after = git.checkout_snapshot(scratch.path());
+    let mut report = Report {
+        state: State::Error,
+        base: Some(workspace.base.clone()),
+        tree: Some(tree),
+    };
+    let after = match after {
+        Ok(after) => after,
+        Err(error) => {
+            eprintln!("apk2: could not read source checkout after the check: {error}");
+            return Ok(report);
+        }
+    };
+    let changes = before.changes(&after);
+    if !changes.is_empty() {
+        let mut paths: Vec<_> = changes.iter().take(20).map(ToString::to_string).collect();
+        if changes.len() > 20 {
+            paths.push(format!("… and {} more", changes.len() - 20));
+        }
+        eprintln!(
+            "apk2: source checkout changed during the check: {}",
+            paths.join(", ")
+        );
+        return Ok(report);
+    }
+
+    report.state = match status {
         Ok(status) => match status.code() {
             Some(0) => State::Pass,
             Some(1) => State::Rejected,
@@ -153,9 +180,5 @@ pub fn check(workspace: &Workspace, request: &Request) -> Result<Report, Failure
             State::Error
         }
     };
-    Ok(Report {
-        state,
-        base: Some(workspace.base.clone()),
-        tree: Some(tree),
-    })
+    Ok(report)
 }
