@@ -1,5 +1,5 @@
 use std::collections::{BTreeMap, BTreeSet};
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::os::unix::ffi::OsStrExt;
@@ -121,6 +121,44 @@ impl<'a> Git<'a> {
             "rev-parse",
         )?;
         object_id(&output)
+    }
+
+    pub fn resolve_accepted_commit(&self, revision: &str) -> io::Result<String> {
+        let output = self.output(
+            self.command().args([
+                "rev-parse",
+                "--verify",
+                "--end-of-options",
+                &format!("{revision}^{{commit}}"),
+            ]),
+            "rev-parse",
+        )?;
+        object_id(&output)
+    }
+
+    pub fn note_at(&self, commit: &str, path: &Path) -> io::Result<Option<String>> {
+        let entry = self.output(
+            self.command()
+                .args([
+                    "--literal-pathspecs",
+                    "ls-tree",
+                    "--full-tree",
+                    "-z",
+                    commit,
+                    "--",
+                ])
+                .arg(path),
+            "ls-tree",
+        )?;
+        if !entry.starts_with(b"100644 blob ") && !entry.starts_with(b"100755 blob ") {
+            return Ok(None);
+        }
+        let mut object = OsString::from(format!("{commit}:"));
+        object.push(path);
+        let contents = self.output(self.command().arg("show").arg(object), "show")?;
+        String::from_utf8(contents)
+            .map(Some)
+            .map_err(io::Error::other)
     }
 
     pub fn validate_ref(&self, name: &str) -> io::Result<()> {

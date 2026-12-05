@@ -1,6 +1,6 @@
 use std::ffi::OsString;
 use std::io;
-use std::path::{Component, PathBuf};
+use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use crate::repository::{github_identity, is_object_id, Git};
@@ -66,9 +66,8 @@ impl Workspace {
     }
 }
 
-pub fn resolve(request: &Request) -> Result<Workspace, Failure> {
-    let root = request
-        .root
+pub fn resolve_root(expected_root: &Path, identity: &str) -> Result<PathBuf, Failure> {
+    let root = expected_root
         .canonicalize()
         .map_err(|error| Failure::blocked(format!("invalid expected workspace root: {error}")))?;
     let working_directory = std::env::current_dir()?;
@@ -85,11 +84,24 @@ pub fn resolve(request: &Request) -> Result<Workspace, Failure> {
     let origin = git
         .origin()
         .map_err(|error| Failure::blocked(format!("cannot resolve origin: {error}")))?;
-    if github_identity(&origin).as_deref() != Some(request.identity.as_str()) {
+    if github_identity(&origin).as_deref() != Some(identity) {
         return Err(Failure::blocked(
             "unsupported origin or GitHub repository identity mismatch",
         ));
     }
+    Ok(root)
+}
+
+pub fn is_relative_repo_path(path: &Path) -> bool {
+    !path.as_os_str().is_empty()
+        && path
+            .components()
+            .all(|part| matches!(part, Component::Normal(_)))
+}
+
+pub fn resolve(request: &Request) -> Result<Workspace, Failure> {
+    let root = resolve_root(&request.root, &request.identity)?;
+    let git = Git::new(&root);
     if !is_object_id(&request.base) {
         return Err(Failure::blocked("base must be a full Git commit object ID"));
     }
@@ -99,12 +111,11 @@ pub fn resolve(request: &Request) -> Result<Workspace, Failure> {
     if !base.eq_ignore_ascii_case(&request.base) {
         return Err(Failure::blocked("base object must be a commit"));
     }
-    if request.paths.iter().any(|path| {
-        path.as_os_str().is_empty()
-            || path
-                .components()
-                .any(|part| !matches!(part, Component::Normal(_)))
-    }) {
+    if request
+        .paths
+        .iter()
+        .any(|path| !is_relative_repo_path(path))
+    {
         return Err(Failure::blocked(
             "selected paths must be relative to the workspace root",
         ));
