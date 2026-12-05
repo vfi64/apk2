@@ -77,6 +77,57 @@ symbolic ref yields `BLOCKED`. When there is no successful proposal, `commit`
 and `outcome` are null. A failed ref transaction can leave an unreferenced Git
 object behind. A retry rechecks the tree and the state of both refs.
 
+## Task note
+
+Keep the task note in a regular UTF-8 Markdown file in the repository. Supply
+its relative path with `--note`. Run these examples from the repository root.
+From a subdirectory, pass the repository root explicitly in `--root`.
+
+```sh
+apk2 task check --root "$PWD" --identity github.com/OWNER/REPO --note TASK.md
+apk2 task view --root "$PWD" --identity github.com/OWNER/REPO --note TASK.md
+apk2 task decide --root "$PWD" --identity github.com/OWNER/REPO --note TASK.md \
+  --decision "Run the pilot locally" --reason "Keep review with the owner" \
+  --by "Owner" --evidence "Review comment 42" --next "Run the fixture checks"
+```
+
+The note uses these sections, once each and in order.
+
+```markdown
+## Goal and acceptance
+- The fixture checks pass.
+
+## Decisions
+| Decision | Reason | Decided by | Evidence |
+| --- | --- | --- | --- |
+| none so far | none so far | none so far | none so far |
+
+## Scope of approval
+Allowed:
+- Run local fixture checks.
+Not allowed:
+- Merge the pull request.
+
+## Next step
+- Ask the owner whether to run the pilot locally.
+```
+
+`check` emits JSON with `state`, `note`, and line-numbered `violations`.
+`view` emits a deterministic view with the note path and line for each item.
+Decisions present at `--accepted-at REF` are `accepted`. Other decisions are
+`proposed`. The default accepted ref is `refs/remotes/origin/HEAD`. Use
+`--accepted-at` if the clone has no default remote ref. An unresolved ref or a
+view over 16,000 characters returns `BLOCKED` with no partial view.
+
+`decide` records the decision in the working copy and optionally replaces the
+next step. It emits JSON with `state`, `note`, and `decision_line`. The decision
+is `proposed` until its row appears at the accepted ref. The agent calls
+`task decide` as soon as the owner makes a decision. A future pilot will test
+whether agents do this reliably. The command replaces only the note and
+preserves its permissions.
+
+Exit codes are 0 for `PASS`, 1 for `REJECTED`, 2 for `ERROR`, and 3 for `BLOCKED`.
+
 ## Python reference examples
 
 Git and Python 3 are sufficient to run these examples.

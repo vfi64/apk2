@@ -3,6 +3,7 @@ mod gate;
 mod proposal;
 mod repository;
 mod scratch;
+mod task_note;
 
 use std::ffi::OsString;
 use std::path::PathBuf;
@@ -12,6 +13,8 @@ use gate::{Failure, Report, Request, State};
 
 const USAGE: &str =
     "usage: apk2 gate --root ROOT --identity github.com/OWNER/REPO --base COMMIT --path PATH [--path PATH ...] -- /absolute/checker [ARG ...]\n       apk2 propose --root ROOT --identity github.com/OWNER/REPO --base COMMIT --source-ref REF --proposal NAME --message TEXT --path PATH [--path PATH ...] -- /absolute/checker [ARG ...]";
+
+const TASK_USAGE: &str = "usage: apk2 task check|view --root ROOT --identity github.com/OWNER/REPO --note PATH [--accepted-at REF]\n       apk2 task decide --root ROOT --identity github.com/OWNER/REPO --note PATH --decision TEXT --reason TEXT --by NAME --evidence TEXT [--next TEXT]";
 
 fn request(
     mut args: impl Iterator<Item = OsString>,
@@ -81,6 +84,9 @@ fn request(
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
     let command = args.next();
+    if command.as_deref() == Some(std::ffi::OsStr::new("task")) {
+        return task_note::command(args, TASK_USAGE);
+    }
     let is_proposal = command.as_ref().is_some_and(|value| value == "propose");
     let result = if is_proposal || command.as_ref().is_some_and(|value| value == "gate") {
         request(args, is_proposal).and_then(|(request, proposal)| match proposal {
