@@ -339,3 +339,63 @@ fn init_creates_only_missing_files_and_keeps_mtimes_on_retry() {
     repo.commit();
     report(repo.apk2(&["task", "check"], &[]), 0, "PASS");
 }
+
+#[test]
+fn claude_hook_checks_committed_policy_and_blocks_disallowed_commands() {
+    use std::io::Write;
+    use std::process::Stdio;
+    let repo = Repo::new();
+    let hook = |tool: &str, command: &str, code: i32| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_apk2"))
+            .current_dir(&repo.0)
+            .args(["hook", "claude"])
+            .stdin(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(
+                serde_json::json!({"tool_name":tool,"tool_input":{"command":command}})
+                    .to_string()
+                    .as_bytes(),
+            )
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert_eq!(
+            out.status.code(),
+            Some(code),
+            "{command}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    };
+    hook("Read", "git commit", 0);
+    hook("Bash", "echo harmless", 2);
+    repo.policy(POLICY);
+    repo.commit();
+    repo.policy("invalid in checkout");
+    for (command, code) in [
+        ("git -C x commit", 2),
+        ("echo a && git push --force origin main", 2),
+        (
+            "git push origin 'refs/apk2/proposals/unit:refs/heads/apk2/unit'",
+            0,
+        ),
+        (
+            "git push origin +refs/apk2/proposals/unit:refs/heads/apk2/unit",
+            2,
+        ),
+        (
+            "git push origin refs/apk2/proposals/unit:refs/heads/apk2/unit refs/heads/main",
+            2,
+        ),
+        ("echo 'git commit' | cat", 0),
+        ("echo x || git -c a=b commit", 2),
+        ("printf a; git commit", 2),
+        ("echo x\ngit commit", 2),
+    ] {
+        hook("Bash", command, code);
+    }
+}

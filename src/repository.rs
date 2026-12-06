@@ -36,6 +36,10 @@ pub const DEFAULT_HOOK_ALLOW: &[&[&str]] = &[&[
     "refs/apk2/proposals/*:refs/heads/apk2/*",
 ]];
 
+pub fn is_git_push(words: &[String]) -> bool {
+    matches!(words, [git, verb, ..] if git == "git" && verb == "push")
+}
+
 pub struct Git<'a> {
     directory: &'a Path,
 }

@@ -1,5 +1,6 @@
 mod blob_batch;
 mod gate;
+mod hook;
 mod init;
 mod policy;
 mod proposal;
@@ -106,6 +107,13 @@ fn main() -> ExitCode {
     }
     if command.as_deref() == Some(std::ffi::OsStr::new("init")) {
         return init::command(args, INIT_USAGE);
+    }
+    if command.as_deref() == Some(std::ffi::OsStr::new("hook")) {
+        if args.next().is_some_and(|adapter| adapter == "claude") && args.next().is_none() {
+            return hook::claude();
+        }
+        eprintln!("usage: apk2 hook claude");
+        return ExitCode::from(2);
     }
     let is_proposal = command.as_ref().is_some_and(|value| value == "propose");
     let result = if is_proposal || command.as_ref().is_some_and(|value| value == "gate") {
