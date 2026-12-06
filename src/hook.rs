@@ -51,6 +51,12 @@ fn evaluate() -> Result<(), String> {
         if matches!(basename, "git" | "gh") {
             words[0] = basename.to_owned();
         }
+        if matches!(words.as_slice(), [gh, api, args @ ..] if gh == "gh" && api == "api" && args.iter().any(|arg| {
+            ["-X", "--method", "-f", "-F", "--field", "--raw-field", "--input"]
+                .iter().any(|option| arg.starts_with(option))
+        })) {
+            return Err("blocked gh api write options. Merges are for the owner.".into());
+        }
         let mut git_globals = false;
         if words[0] == "git" {
             while matches!(words.get(1).map(String::as_str), Some("-C" | "-c")) {

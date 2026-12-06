@@ -416,6 +416,15 @@ fn claude_hook_checks_committed_policy_and_blocks_disallowed_commands() {
         ("echo 'git commit' | cat", 0),
         ("echo x || git -c a=b commit", 2),
         ("printf a; git commit", 2),
+        ("gh api repos/o/r/pulls/3/merge -X PUT", 2),
+        ("gh api -XPUT repos/o/r/pulls/3/merge", 2),
+        ("gh api --method=PUT repos/o/r/pulls/3/merge", 2),
+        ("gh api repos/o/r/merges -f base=main -f head=x", 2),
+        ("/usr/bin/gh api repos/o/r/pulls/3/merge -X PUT", 2),
+        (
+            "gh api repos/o/r/pulls/3 --jq '.state' -H 'Accept: application/json' --paginate",
+            0,
+        ),
         ("echo x\ngit commit", 2),
     ] {
         hook("Bash", command, code);
