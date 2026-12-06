@@ -178,7 +178,7 @@ pub fn check(workspace: &Workspace, request: &Request) -> Result<Report, Failure
     {
         return Err(blocked());
     }
-    let checkout = scratch.path().join("checkout");
+    let checkout = scratch.path().join("candidate");
     let environment = scratch.path().join("environment");
     std::fs::create_dir(&checkout)?;
     std::fs::create_dir(&environment)?;

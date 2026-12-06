@@ -14,12 +14,24 @@ use std::process::ExitCode;
 
 use gate::{Failure, Report, Request, State};
 
+const COMMANDS: &[&str] = &[
+    "gate",
+    "propose",
+    "task check",
+    "task view",
+    "task decide",
+    "init",
+    "hook claude",
+];
+
 const USAGE: &str =
     "usage: apk2 gate --root ROOT --identity github.com/OWNER/REPO --base COMMIT --path PATH [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]\n       apk2 propose --root ROOT --identity github.com/OWNER/REPO --base COMMIT --source-ref REF --proposal NAME --message TEXT --path PATH [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]";
 
 const INIT_USAGE: &str = "usage: apk2 init --root ROOT --identity github.com/OWNER/REPO";
 
-const TASK_USAGE: &str = "usage: apk2 task check|view [--root ROOT] [--identity github.com/OWNER/REPO] [--note PATH] [--accepted-at REF]\n       apk2 task decide [--root ROOT] [--identity github.com/OWNER/REPO] [--note PATH] --decision TEXT --reason TEXT --by NAME --evidence TEXT [--next TEXT]";
+const HOOK_USAGE: &str = "usage: apk2 hook claude";
+
+const TASK_USAGE: &str = "usage: apk2 task check [--root ROOT] [--identity github.com/OWNER/REPO] [--note PATH] [--accepted-at REF]\n       apk2 task view [--root ROOT] [--identity github.com/OWNER/REPO] [--note PATH] [--accepted-at REF]\n       apk2 task decide [--root ROOT] [--identity github.com/OWNER/REPO] [--note PATH] --decision TEXT --reason TEXT --by NAME --evidence TEXT [--next TEXT]";
 
 fn request(
     mut args: impl Iterator<Item = OsString>,
@@ -102,6 +114,13 @@ fn request(
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
     let command = args.next();
+    if command.as_ref().is_some_and(|command| command == "--help") {
+        println!(
+            "apk2 commands: {}\n{USAGE}\n{TASK_USAGE}\n{INIT_USAGE}\n{HOOK_USAGE}",
+            COMMANDS.join(", ")
+        );
+        return ExitCode::SUCCESS;
+    }
     if command.as_deref() == Some(std::ffi::OsStr::new("task")) {
         return task_note::command(args, TASK_USAGE);
     }
@@ -112,7 +131,7 @@ fn main() -> ExitCode {
         if args.next().is_some_and(|adapter| adapter == "claude") && args.next().is_none() {
             return hook::claude();
         }
-        eprintln!("usage: apk2 hook claude");
+        eprintln!("{HOOK_USAGE}");
         return ExitCode::from(2);
     }
     let is_proposal = command.as_ref().is_some_and(|value| value == "propose");
