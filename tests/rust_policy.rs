@@ -193,3 +193,44 @@ fn unknown_or_missing_check_is_blocked() {
         "BLOCKED",
     );
 }
+
+#[test]
+fn protected_paths_require_a_separate_explicit_proposal() {
+    let repo = Repo::new();
+    repo.policy(&format!("{POLICY}{CHECK}"));
+    fs::create_dir_all(repo.0.join(".github/workflows")).unwrap();
+    repo.commit();
+    fs::write(repo.0.join(".github/workflows/new.yml"), "name: example\n").unwrap();
+    for path in [".github/workflows/new.yml", ".github"] {
+        report(repo.gate(&["--path", path]), 3, "BLOCKED");
+    }
+    let accepted = report(
+        repo.gate(&["--path", ".github/workflows/new.yml", "--protected-change"]),
+        0,
+        "PASS",
+    );
+    assert_eq!(accepted["protected_change"], true);
+    report(
+        repo.gate(&[
+            "--path",
+            ".github/workflows/new.yml",
+            "--path",
+            "input",
+            "--protected-change",
+        ]),
+        3,
+        "BLOCKED",
+    );
+    report(
+        repo.gate(&[
+            "--path",
+            ".github/workflows/new.yml",
+            "--",
+            "/bin/sh",
+            "-c",
+            "exit 0",
+        ]),
+        3,
+        "BLOCKED",
+    );
+}

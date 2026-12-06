@@ -13,7 +13,7 @@ use std::process::ExitCode;
 use gate::{Failure, Report, Request, State};
 
 const USAGE: &str =
-    "usage: apk2 gate --root ROOT --identity github.com/OWNER/REPO --base COMMIT --path PATH [--path PATH ...] [--check NAME ...] [-- /absolute/checker [ARG ...]]\n       apk2 propose --root ROOT --identity github.com/OWNER/REPO --base COMMIT --source-ref REF --proposal NAME --message TEXT --path PATH [--path PATH ...] [--check NAME ...] [-- /absolute/checker [ARG ...]]";
+    "usage: apk2 gate --root ROOT --identity github.com/OWNER/REPO --base COMMIT --path PATH [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]\n       apk2 propose --root ROOT --identity github.com/OWNER/REPO --base COMMIT --source-ref REF --proposal NAME --message TEXT --path PATH [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]";
 
 const TASK_USAGE: &str = "usage: apk2 task check|view --root ROOT --identity github.com/OWNER/REPO --note PATH [--accepted-at REF]\n       apk2 task decide --root ROOT --identity github.com/OWNER/REPO --note PATH --decision TEXT --reason TEXT --by NAME --evidence TEXT [--next TEXT]";
 
@@ -32,10 +32,15 @@ fn request(
     let mut paths = Vec::new();
     let mut checks = Vec::new();
     let mut checker = None;
+    let mut protected_change = false;
     while let Some(option) = args.next() {
         if option == "--" {
             checker = Some(PathBuf::from(args.next().ok_or_else(invalid)?));
             break;
+        }
+        if option == "--protected-change" && !protected_change {
+            protected_change = true;
+            continue;
         }
         let value = args.next().ok_or_else(invalid)?;
         match option.to_str() {
@@ -75,6 +80,7 @@ fn request(
         paths,
         checker,
         checks,
+        protected_change,
         checker_args: args.collect(),
     };
     let proposal = if is_proposal {
@@ -115,6 +121,7 @@ fn main() -> ExitCode {
                     tree: None,
                     policy: None,
                     checks: Vec::new(),
+                    protected_change: false,
                 },
                 None,
             )
@@ -132,6 +139,9 @@ fn main() -> ExitCode {
     if is_proposal {
         json["commit"] = serde_json::json!(receipt.as_ref().map(|value| &value.commit));
         json["outcome"] = serde_json::json!(receipt.as_ref().map(|value| value.outcome));
+    }
+    if report.protected_change {
+        json["protected_change"] = serde_json::json!(true);
     }
     println!("{json}");
     ExitCode::from(code)

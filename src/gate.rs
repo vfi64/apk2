@@ -14,6 +14,7 @@ pub struct Request {
     pub paths: Vec<PathBuf>,
     pub checker: Option<PathBuf>,
     pub checks: Vec<String>,
+    pub protected_change: bool,
     pub checker_args: Vec<OsString>,
 }
 
@@ -35,6 +36,7 @@ pub struct Report {
     pub tree: Option<String>,
     pub policy: Option<String>,
     pub checks: Vec<CheckResult>,
+    pub protected_change: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -136,31 +138,46 @@ pub fn resolve(request: &Request) -> Result<Workspace, Failure> {
 
 pub fn check(workspace: &Workspace, request: &Request) -> Result<Report, Failure> {
     let git = workspace.git();
-    let loaded = if request.checker.is_none() {
-        Some(policy::required(policy::load(
-            &git,
-            &workspace.base,
-            &request.identity,
-        )?)?)
-    } else {
-        None
-    };
-    if let Some(loaded) = &loaded {
-        if loaded.checks.is_empty() {
+    let mut loaded = policy::load(&git, &workspace.base, &request.identity)?;
+    if request.checker.is_none() {
+        let required = policy::required(loaded.take())?;
+        if required.checks.is_empty() {
             return Err(Failure::blocked(
                 ".apk2/policy.toml:1: checks: no checks configured",
             ));
         }
         for name in &request.checks {
-            if !loaded.checks.iter().any(|(check, _)| check == name) {
+            if !required.checks.iter().any(|(check, _)| check == name) {
                 return Err(Failure::blocked(format!("unknown check: {name}")));
             }
         }
+        loaded = Some(required);
+    }
+    let protected = loaded
+        .as_ref()
+        .map_or(&[][..], |value| value.policy.protected.as_slice());
+    let is_protected = |path: &Path| protected.iter().any(|prefix| path.starts_with(prefix));
+    let blocked = || Failure::blocked("geschützter Pfad: eigener PR mit Owner-Freigabe");
+    if request.protected_change {
+        if !request.paths.iter().all(|path| is_protected(path)) {
+            return Err(blocked());
+        }
+    } else if request.paths.iter().any(|path| is_protected(path)) {
+        return Err(blocked());
     }
     let scratch = Scratch::new(&workspace.root)?;
     let before = git.checkout_snapshot(scratch.path())?;
     let index = scratch.path().join("index");
     let tree = git.candidate(&workspace.base, &request.paths, &index)?;
+    // A selected ancestor can include a protected descendant even with a literal pathspec.
+    if !protected.is_empty()
+        && git
+            .changed_paths(&workspace.base, &tree)?
+            .iter()
+            .any(|path| is_protected(path) != request.protected_change)
+    {
+        return Err(blocked());
+    }
     let checkout = scratch.path().join("checkout");
     let environment = scratch.path().join("environment");
     std::fs::create_dir(&checkout)?;
@@ -201,7 +218,10 @@ pub fn check(workspace: &Workspace, request: &Request) -> Result<Report, Failure
         state: State::Error,
         base: Some(workspace.base.clone()),
         tree: Some(tree),
-        policy: loaded.map(|value| value.blob),
+        policy: loaded
+            .filter(|_| request.checker.is_none())
+            .map(|value| value.blob),
+        protected_change: request.protected_change,
         checks: results,
     };
     let after = match after {

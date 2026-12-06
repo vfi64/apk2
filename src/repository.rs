@@ -475,6 +475,24 @@ impl<'a> Git<'a> {
         object_id(&self.output(indexed().arg("write-tree"), "write-tree")?)
     }
 
+    pub fn changed_paths(&self, base: &str, tree: &str) -> io::Result<Vec<PathBuf>> {
+        let output = self.output(
+            self.command().args([
+                "diff",
+                "--name-only",
+                "--no-renames",
+                "-z",
+                base,
+                tree,
+                "--",
+            ]),
+            "diff",
+        )?;
+        Ok(nul_entries(&output)
+            .map(|path| PathBuf::from(OsStr::from_bytes(path)))
+            .collect())
+    }
+
     pub fn materialize(&self, tree: &str, checkout: &Path) -> io::Result<()> {
         let listing = self.output(
             self.command().args(["ls-tree", "-rz", "--full-tree", tree]),
