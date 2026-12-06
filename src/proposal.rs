@@ -5,6 +5,7 @@ use crate::task_note;
 pub struct Request {
     pub source: String,
     pub name: String,
+    pub revise: bool,
     pub message: String,
 }
 
@@ -31,6 +32,19 @@ pub fn run(
         return Err(Failure::blocked("proposal ref is symbolic"));
     }
 
+    let revision = if request.revise {
+        let commit = git
+            .read_ref(&target)?
+            .ok_or_else(|| Failure::blocked("proposal to revise does not exist"))?;
+        if !git.is_linear_revision(&workspace.base, &commit)? {
+            return Err(Failure::blocked(
+                "proposal is outside the revision chain for the expected base",
+            ));
+        }
+        Some(commit)
+    } else {
+        None
+    };
     let note = match &workspace.policy {
         Some(policy) => {
             task_note::changed_note(&workspace.root, &git, &workspace.base, &policy.policy)?
@@ -57,7 +71,7 @@ pub fn run(
             ));
         }
     }
-    match publish(&git, &request, &workspace.base, tree, &target) {
+    match publish(&git, &request, &workspace.base, tree, &target, revision) {
         Ok(receipt) => Ok((report, Some(receipt), note.is_some())),
         Err(error) => {
             eprintln!("apk2: {}", error.message);
@@ -97,14 +111,28 @@ fn publish(
     base: &str,
     tree: &str,
     target: &str,
+    revision: Option<String>,
 ) -> Result<Receipt, Failure> {
     if git.is_symbolic_ref(target)? {
         return Err(Failure::blocked("proposal ref is symbolic"));
     }
-    let existing = git.read_ref(target)?;
+    let existing = match revision {
+        Some(previous) => Some(previous),
+        None => git.read_ref(target)?,
+    };
     let (commit, outcome) = match &existing {
-        Some(commit) if git.matches_commit(commit, tree, base, &request.message)? => {
+        Some(commit)
+            if git.matches_commit(
+                commit,
+                tree,
+                (!request.revise).then_some(base),
+                &request.message,
+            )? =>
+        {
             (commit.clone(), "NOOP")
+        }
+        Some(commit) if request.revise => {
+            (git.create_commit(tree, commit, &request.message)?, "DONE")
         }
         Some(_) => {
             return Err(Failure::blocked(
@@ -115,11 +143,11 @@ fn publish(
     };
 
     if let Err(error) =
-        git.publish_proposal(&request.source, base, target, &commit, existing.is_some())
+        git.publish_proposal(&request.source, base, target, &commit, existing.as_deref())
     {
         let source_now = git.read_ref(&request.source)?;
         let target_now = git.read_ref(target)?;
-        if existing.is_none() && target_now.as_deref() == Some(commit.as_str()) {
+        if existing.as_deref() != Some(&commit) && target_now.as_deref() == Some(&commit) {
             // The subprocess failed but the commit may already be published.
             return Err(error.into());
         }

@@ -553,3 +553,59 @@ fn propose_carries_valid_changed_notes_and_rejects_invalid_notes() {
         .git(&["for-each-ref", "refs/apk2/proposals/invalid"])
         .is_empty());
 }
+
+#[test]
+fn revise_extends_the_proposal_and_pushes_without_force() {
+    let repo = Repo::new();
+    repo.git(&["config", "user.name", "Fixture"]);
+    repo.git(&["config", "user.email", "fixture@example.invalid"]);
+    repo.policy(&format!("{POLICY}{CHECK}"));
+    repo.commit();
+    report(
+        propose(&repo, "missing", "Edit", &["--revise"]),
+        3,
+        "BLOCKED",
+    );
+    let base = repo.git(&["rev-parse", "HEAD"]);
+    let before_base = repo.git(&["rev-parse", "HEAD^"]);
+    repo.git(&["update-ref", "refs/apk2/proposals/foreign", &before_base]);
+    report(
+        propose(&repo, "foreign", "Edit", &["--revise"]),
+        3,
+        "BLOCKED",
+    );
+    fs::write(repo.0.join("input"), "first\n").unwrap();
+    let original = report(propose(&repo, "rev", "Edit", &[]), 0, "PASS");
+    let original = original["commit"].as_str().unwrap();
+    assert_eq!(repo.git(&["rev-parse", "refs/apk2/proposals/rev^"]), base);
+    let fixture = Repo::new();
+    let bare = fixture.0.join("remote.git");
+    let url = bare.to_str().unwrap();
+    repo.git(&["init", "--bare", url]);
+    repo.git(&["remote", "set-url", "--push", "origin", url]);
+    let transfer = "refs/apk2/proposals/rev:refs/heads/apk2/rev";
+    repo.git(&["push", "origin", transfer]);
+    fs::write(repo.0.join("input"), "second\n").unwrap();
+    report(propose(&repo, "rev", "Edit", &[]), 3, "BLOCKED");
+    let revised = report(propose(&repo, "rev", "Revised", &["--revise"]), 0, "PASS");
+    assert_eq!(revised["outcome"], "DONE");
+    assert_eq!(
+        repo.git(&["rev-parse", "refs/apk2/proposals/rev^"]),
+        original
+    );
+    repo.git(&["push", "origin", transfer]);
+    assert_eq!(
+        repo.git(&["--git-dir", url, "rev-parse", "refs/heads/apk2/rev"]),
+        revised["commit"].as_str().unwrap()
+    );
+    let no_change = report(propose(&repo, "rev", "Revised", &["--revise"]), 0, "PASS");
+    assert_eq!(no_change["outcome"], "NOOP");
+    assert_eq!(no_change["commit"], revised["commit"]);
+    fs::write(repo.0.join("input"), "third\n").unwrap();
+    report(propose(&repo, "rev", "Third", &["--revise"]), 0, "PASS");
+    assert_eq!(
+        repo.git(&["rev-parse", "refs/apk2/proposals/rev^"]),
+        revised["commit"].as_str().unwrap()
+    );
+    repo.git(&["push", "origin", transfer]);
+}

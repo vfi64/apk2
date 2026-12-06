@@ -25,7 +25,7 @@ const COMMANDS: &[&str] = &[
 ];
 
 const USAGE: &str =
-    "usage: apk2 gate --root ROOT --identity github.com/OWNER/REPO --base COMMIT --path PATH [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]\n       apk2 propose --root ROOT --identity github.com/OWNER/REPO --base COMMIT --source-ref REF --proposal NAME --message TEXT --path PATH [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]";
+    "usage: apk2 gate --root ROOT --identity github.com/OWNER/REPO --base COMMIT --path PATH [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]\n       apk2 propose --root ROOT --identity github.com/OWNER/REPO --base COMMIT --source-ref REF --proposal NAME --message TEXT --path PATH [--revise] [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]";
 
 const INIT_USAGE: &str = "usage: apk2 init --root ROOT --identity github.com/OWNER/REPO";
 
@@ -49,6 +49,7 @@ fn request(
     let mut checks = Vec::new();
     let mut checker = None;
     let mut protected_change = false;
+    let mut revise = false;
     while let Some(option) = args.next() {
         if option == "--" {
             checker = Some(PathBuf::from(args.next().ok_or_else(invalid)?));
@@ -56,6 +57,10 @@ fn request(
         }
         if option == "--protected-change" && !protected_change {
             protected_change = true;
+            continue;
+        }
+        if option == "--revise" && is_proposal && !revise {
+            revise = true;
             continue;
         }
         let value = args.next().ok_or_else(invalid)?;
@@ -103,6 +108,7 @@ fn request(
         Some(proposal::Request {
             source: source.ok_or_else(invalid)?,
             name: name.ok_or_else(invalid)?,
+            revise,
             message: message.ok_or_else(invalid)?,
         })
     } else {

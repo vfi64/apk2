@@ -445,11 +445,34 @@ impl<'a> Git<'a> {
         object_id(&output)
     }
 
+    pub fn is_linear_revision(&self, base: &str, commit: &str) -> io::Result<bool> {
+        let output = self.output(
+            self.command().args([
+                "rev-list",
+                "--first-parent",
+                "--parents",
+                commit,
+                &format!("^{base}"),
+            ]),
+            "rev-list",
+        )?;
+        let history = String::from_utf8(output).map_err(io::Error::other)?;
+        let mut next = commit;
+        for line in history.lines() {
+            let mut fields = line.split_ascii_whitespace();
+            match (fields.next(), fields.next(), fields.next()) {
+                (Some(current), Some(parent), None) if current == next => next = parent,
+                _ => return Ok(false),
+            }
+        }
+        Ok(commit != base && next == base)
+    }
+
     pub fn matches_commit(
         &self,
         commit: &str,
         tree: &str,
-        parent: &str,
+        parent: Option<&str>,
         message: &str,
     ) -> io::Result<bool> {
         let output = self.output(self.command().args(["cat-file", "-t", commit]), "cat-file")?;
@@ -467,7 +490,9 @@ impl<'a> Git<'a> {
         let matches_tree =
             headers.next().and_then(|line| line.strip_prefix(b"tree ")) == Some(tree.as_bytes());
         let mut parents = headers.filter_map(|line| line.strip_prefix(b"parent "));
-        let matches_parent = parents.next() == Some(parent.as_bytes()) && parents.next().is_none();
+        let matches_parent = parent.is_none_or(|parent| {
+            parents.next() == Some(parent.as_bytes()) && parents.next().is_none()
+        });
         let same_message = std::str::from_utf8(&raw[separator + 2..])
             .is_ok_and(|actual| actual.trim_end_matches('\n') == message.trim_end_matches('\n'));
         Ok(matches_tree && matches_parent && same_message)
@@ -479,11 +504,15 @@ impl<'a> Git<'a> {
         base: &str,
         target: &str,
         commit: &str,
-        existing: bool,
+        existing: Option<&str>,
     ) -> io::Result<()> {
-        let operation = if existing { "verify" } else { "create" };
+        let operation = match existing {
+            Some(old) if old == commit => format!("verify {target} {old}"),
+            Some(old) => format!("update {target} {commit} {old}"),
+            None => format!("create {target} {commit}"),
+        };
         let input = format!(
-            "start\noption no-deref\nverify {source} {base}\noption no-deref\n{operation} {target} {commit}\nprepare\ncommit\n"
+            "start\noption no-deref\nverify {source} {base}\noption no-deref\n{operation}\nprepare\ncommit\n"
         );
         let mut child = self
             .command()
