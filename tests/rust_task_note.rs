@@ -303,16 +303,17 @@ fn blocks_missing_accepted_refs_and_treats_a_missing_historical_note_as_proposed
 }
 
 #[test]
-fn blocks_the_same_foreign_root_and_identity_as_gate() {
+fn blocks_non_root_paths_and_mismatched_identity() {
     let repo = Repo::new();
-    let foreign = Repo::new();
+    let subdir = repo.0.join("subdir");
+    fs::create_dir(&subdir).unwrap();
     for action in ["check", "view", "decide"] {
         let args = if action == "decide" {
             &DECISION[..]
         } else {
             &[]
         };
-        let output = repo.run_at(action, &foreign.0, IDENTITY, Path::new(NOTE), args);
+        let output = repo.run_at(action, &subdir, IDENTITY, Path::new(NOTE), args);
         state(&output, 3, "BLOCKED");
         assert_eq!(
             output.stderr,
@@ -464,5 +465,30 @@ fn reports_missing_and_invalid_utf8_notes_as_errors() {
         };
         state(&repo.task(action, args), 2, "ERROR");
         assert_eq!(fs::read(repo.0.join(NOTE)).unwrap(), [0xff]);
+    }
+}
+
+#[test]
+fn task_accepts_an_explicit_root_from_outside_a_repository() {
+    let repo = Repo::new();
+    let outside = repo.0.parent().unwrap();
+    let discovery = Command::new("git")
+        .current_dir(outside)
+        .args(["rev-parse", "--show-toplevel"])
+        .output()
+        .unwrap();
+    assert!(!discovery.status.success());
+    fs::write(repo.0.join("TASK.md"), CONTENT).unwrap();
+    for identity in [&["--identity", IDENTITY][..], &[]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_apk2"))
+            .current_dir(outside)
+            .args(["task", "view", "--root"])
+            .arg(&repo.0)
+            .args(identity)
+            .args(["--note", "TASK.md"])
+            .output()
+            .unwrap();
+        expect_code(&output, 0);
+        assert!(String::from_utf8_lossy(&output.stdout).contains("TASK.md:18 Next step"));
     }
 }

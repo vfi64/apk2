@@ -7,7 +7,7 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use crate::gate::{is_relative_repo_path, resolve_root, Failure, State};
+use crate::gate::{is_relative_repo_path, Failure, State};
 use crate::policy;
 use crate::repository::{github_identity, Git};
 
@@ -241,23 +241,38 @@ fn parse_args(
 }
 
 fn locate(request: &Request) -> Result<(PathBuf, PathBuf, Option<String>), Failure> {
-    let cwd = std::env::current_dir()?;
-    let detected = Git::new(&cwd).root().map_err(|error| {
+    let explicit = request
+        .root
+        .as_ref()
+        .map(|path| path.canonicalize())
+        .transpose()
+        .map_err(|error| Failure::blocked(format!("invalid expected workspace root: {error}")))?;
+    let directory = match &explicit {
+        Some(root) => root.clone(),
+        None => std::env::current_dir()?,
+    };
+    let root = Git::new(&directory).root().map_err(|error| {
         Failure::blocked(format!("cannot discover a Git working tree: {error}"))
     })?;
-    let identity = match &request.identity {
-        Some(identity) => identity.clone(),
-        None => github_identity(
-            &Git::new(&detected)
-                .origin()
-                .map_err(|error| Failure::blocked(format!("cannot resolve origin: {error}")))?,
-        )
-        .ok_or_else(|| {
-            Failure::blocked("unsupported origin or GitHub repository identity mismatch")
-        })?,
-    };
-    let root = resolve_root(request.root.as_deref().unwrap_or(&detected), &identity)?;
-    let loaded = policy::head(&Git::new(&root), &identity)?.map(|value| value.policy);
+    if explicit.is_some_and(|expected| expected != root) {
+        return Err(Failure::blocked(
+            "discovered Git root differs from expected workspace",
+        ));
+    }
+    let git = Git::new(&root);
+    let origin = git
+        .origin()
+        .map_err(|error| Failure::blocked(format!("cannot resolve origin: {error}")))?;
+    let mismatch = || Failure::blocked("unsupported origin or GitHub repository identity mismatch");
+    let identity = github_identity(&origin).ok_or_else(mismatch)?;
+    if request
+        .identity
+        .as_ref()
+        .is_some_and(|expected| *expected != identity)
+    {
+        return Err(mismatch());
+    }
+    let loaded = policy::head(&git, &identity)?.map(|value| value.policy);
     let note = request
         .note
         .clone()

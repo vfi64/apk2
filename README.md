@@ -150,8 +150,8 @@ apk2 task view
 
 Keep the task note in a regular UTF-8 Markdown file in the repository. Supply
 its relative path with `--note` or configure `note` in the `HEAD` policy.
-Run these examples from the repository root.
-From a subdirectory, pass the repository root explicitly in `--root`.
+Run these examples from the repository root. An explicit `--root` also
+selects the target repository when the current directory is elsewhere.
 
 ```sh
 apk2 task check --root "$PWD" --identity github.com/OWNER/REPO --note TASK.md

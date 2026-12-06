@@ -31,6 +31,6 @@ Maßstab ist [VERFASSUNG_FASSUNG_3.md](VERFASSUNG_FASSUNG_3.md).
 | --- | --- | --- | --- | --- |
 | Öffentliche Kommandos | ≤ 20 | 5 | 7 | `tests/test_budgets.py` |
 | Direkte Abhängigkeiten | ≤ 5 | 0 | 3 | `tests/test_budgets.py` |
-| Kern- und Gesamtcode | ≤ 3.000 / ≤ 10.000 Zeilen | 1.773 / 1.906 | 2.425 / 2.606 | `tests/test_budgets.py` |
+| Kern- und Gesamtcode | ≤ 3.000 / ≤ 10.000 Zeilen | 1.773 / 1.906 | 2.447 / 2.628 | `tests/test_budgets.py` |
 
 Gezählt sind alle Zeilen der versionierten Rust-Dateien unter `src/` einschließlich Leerzeilen und Kommentaren, beim Kern ohne den CLI-Einstieg `src/main.rs` und beim Gesamtcode mit ihm, jeweils ohne Tests.
