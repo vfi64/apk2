@@ -139,6 +139,11 @@ pub fn resolve(request: &Request) -> Result<Workspace, Failure> {
 pub fn check(workspace: &Workspace, request: &Request) -> Result<Report, Failure> {
     let git = workspace.git();
     let mut loaded = policy::load(&git, &workspace.base, &request.identity)?;
+    if request.checker.is_some() && loaded.is_some() {
+        return Err(Failure::blocked(
+            "policy present: omit `-- checker` to run the committed checks",
+        ));
+    }
     if request.checker.is_none() {
         let required = policy::required(loaded.take())?;
         if required.checks.is_empty() {

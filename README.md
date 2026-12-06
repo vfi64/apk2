@@ -114,8 +114,8 @@ nonzero exit returns `ERROR`.
 
 A protected change needs a separate PR and owner approval. Add
 `--protected-change` only when every selected path is protected. The report
-then sets `protected_change` to `true`. A mixed selection is blocked. These
-path rules also apply to the manual checker form once a policy is committed.
+then sets `protected_change` to `true`. A mixed selection is blocked. The manual
+checker form is available for base commits without a policy.
 
 ## Claude Code hook
 

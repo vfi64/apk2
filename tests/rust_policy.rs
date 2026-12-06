@@ -399,3 +399,52 @@ fn claude_hook_checks_committed_policy_and_blocks_disallowed_commands() {
         hook("Bash", command, code);
     }
 }
+
+#[test]
+fn a_manual_checker_cannot_replace_committed_checks() {
+    let repo = Repo::new();
+    repo.policy(&format!(
+        "{POLICY}[checks.unit]\nrun = ['sh', '-c', 'exit 1']\n"
+    ));
+    repo.commit();
+    repo.git(&["config", "user.name", "Fixture"]);
+    repo.git(&["config", "user.email", "fixture@example.invalid"]);
+    fs::write(repo.0.join("input"), "updated\n").unwrap();
+    let manual = ["--path", "input", "--", "/usr/bin/true"];
+    let gate = repo.gate(&manual);
+    let base = repo.git(&["rev-parse", "HEAD"]);
+    let proposal = repo.apk2(
+        &[
+            "propose",
+            "--root",
+            repo.0.to_str().unwrap(),
+            "--identity",
+            "github.com/example/pilot",
+            "--base",
+            &base,
+            "--source-ref",
+            "refs/heads/main",
+            "--proposal",
+            "manual",
+            "--message",
+            "Manual check",
+        ],
+        &manual,
+    );
+    assert_eq!(
+        [gate.status.code(), proposal.status.code()],
+        [Some(3), Some(3)]
+    );
+    for result in [gate, proposal] {
+        let diagnostics = String::from_utf8_lossy(&result.stderr).into_owned();
+        report(result, 3, "BLOCKED");
+        assert!(
+            diagnostics.contains("policy present: omit `-- checker` to run the committed checks"),
+            "{diagnostics}"
+        );
+    }
+    assert!(repo
+        .git(&["for-each-ref", "refs/apk2/proposals/"])
+        .is_empty());
+    report(repo.gate(&["--path", "input"]), 1, "REJECTED");
+}
