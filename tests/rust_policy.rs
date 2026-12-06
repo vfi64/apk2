@@ -316,6 +316,14 @@ fn init_creates_only_missing_files_and_keeps_mtimes_on_retry() {
     assert!(fs::read_to_string(repo.0.join(".apk2/policy.toml"))
         .unwrap()
         .contains("accepted_ref = \"refs/remotes/origin/main\""));
+    let rules = fs::read_to_string(repo.0.join(".apk2/AGENT_RULES.md")).unwrap();
+    for rule in [
+        "- Write the next step without a pull request number.",
+        "- To change an open proposal, use `apk2 propose --revise` with the same name.",
+        "- After the owner merges, run `apk2 sync` before further work.",
+    ] {
+        assert!(rules.lines().any(|line| line == rule), "{rule}");
+    }
     let files = [
         ".apk2/policy.toml",
         "TASK.md",
