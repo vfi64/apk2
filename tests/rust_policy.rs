@@ -258,3 +258,29 @@ fn task_uses_head_policy_defaults_without_origin_head() {
         "BLOCKED",
     );
 }
+
+#[test]
+fn ignores_remote_tracking_refs_but_still_checks_local_branches() {
+    let repo = Repo::new();
+    let root = repo.0.to_str().unwrap();
+    for (name, code, state) in [
+        ("refs/remotes/origin/x", 0, "PASS"),
+        ("refs/heads/x", 2, "ERROR"),
+    ] {
+        report(
+            repo.gate(&[
+                "--path",
+                "input",
+                "--",
+                "/bin/sh",
+                "-c",
+                "git -C \"$1\" update-ref \"$2\" HEAD",
+                "checker",
+                root,
+                name,
+            ]),
+            code,
+            state,
+        );
+    }
+}

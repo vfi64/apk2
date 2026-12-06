@@ -240,7 +240,8 @@ impl<'a> Git<'a> {
             .filter(|entry| !entry.is_empty())
         {
             let (name, value) = split_entry(entry, 0)?;
-            if !name.starts_with(b"refs/apk2/proposals/") {
+            // The candidate depends only on the base ID, so an IDE auto-fetch must not cause ERROR.
+            if !name.starts_with(b"refs/apk2/proposals/") && !name.starts_with(b"refs/remotes/") {
                 entries.insert((CheckoutEntry::Ref, name.to_vec()), value.to_vec());
             }
         }
