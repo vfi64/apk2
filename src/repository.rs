@@ -9,6 +9,37 @@ use std::process::{Command, Output, Stdio};
 
 use crate::blob_batch::BlobBatch;
 
+pub const DEFAULT_HOOK_DENY: &[&[&str]] = &[
+    &["git", "commit"],
+    &["git", "push"],
+    &["git", "reset"],
+    &["git", "rebase"],
+    &["git", "merge"],
+    &["git", "cherry-pick"],
+    &["git", "revert"],
+    &["git", "tag"],
+    &["git", "update-ref"],
+    &["git", "clean"],
+    &["git", "branch", "-D"],
+    &["git", "branch", "-f"],
+    &["gh", "pr", "merge"],
+    &["gh", "release"],
+    &["gh", "ruleset"],
+    &["gh", "repo", "edit"],
+    &["gh", "api", "-X"],
+    &["gh", "api", "--method"],
+];
+pub const DEFAULT_HOOK_ALLOW: &[&[&str]] = &[&[
+    "git",
+    "push",
+    "origin",
+    "refs/apk2/proposals/*:refs/heads/apk2/*",
+]];
+
+pub fn is_git_push(words: &[String]) -> bool {
+    matches!(words, [git, verb, ..] if git == "git" && verb == "push")
+}
+
 pub struct Git<'a> {
     directory: &'a Path,
 }
@@ -114,6 +145,16 @@ impl<'a> Git<'a> {
         String::from_utf8(url.to_vec()).map_err(io::Error::other)
     }
 
+    pub fn origin_default_ref(&self) -> io::Result<Option<String>> {
+        let target = self.optional_head(&["symbolic-ref", "-q", "refs/remotes/origin/HEAD"])?;
+        let target = String::from_utf8(target).map_err(io::Error::other)?;
+        let target = target.trim_end_matches('\n');
+        Ok(
+            (target.starts_with("refs/remotes/origin/") && self.commit(target).is_ok())
+                .then(|| target.to_owned()),
+        )
+    }
+
     pub fn commit(&self, base: &str) -> io::Result<String> {
         let output = self.output(
             self.command()
@@ -134,6 +175,32 @@ impl<'a> Git<'a> {
             "rev-parse",
         )?;
         object_id(&output)
+    }
+
+    pub fn blob_at(&self, commit: &str, path: &str) -> io::Result<Option<(String, Vec<u8>)>> {
+        let output = self.output(
+            self.command().args([
+                "--literal-pathspecs",
+                "ls-tree",
+                "-z",
+                "--full-tree",
+                commit,
+                "--",
+                path,
+            ]),
+            "ls-tree",
+        )?;
+        if output.is_empty() {
+            return Ok(None);
+        }
+        let (entry, _) = split_entry(&output, b'\t')?;
+        let id = entry
+            .strip_prefix(b"100644 blob ")
+            .or_else(|| entry.strip_prefix(b"100755 blob "))
+            .ok_or_else(|| io::Error::other("expected a regular policy blob"))?;
+        let id = object_id(id)?;
+        let bytes = self.output(self.command().args(["cat-file", "blob", &id]), "cat-file")?;
+        Ok(Some((id, bytes)))
     }
 
     pub fn note_at(&self, commit: &str, path: &Path) -> io::Result<Option<String>> {
@@ -214,7 +281,8 @@ impl<'a> Git<'a> {
             .filter(|entry| !entry.is_empty())
         {
             let (name, value) = split_entry(entry, 0)?;
-            if !name.starts_with(b"refs/apk2/proposals/") {
+            // The candidate depends only on the base ID, so an IDE auto-fetch must not cause ERROR.
+            if !name.starts_with(b"refs/apk2/proposals/") && !name.starts_with(b"refs/remotes/") {
                 entries.insert((CheckoutEntry::Ref, name.to_vec()), value.to_vec());
             }
         }
@@ -447,6 +515,24 @@ impl<'a> Git<'a> {
             "add",
         )?;
         object_id(&self.output(indexed().arg("write-tree"), "write-tree")?)
+    }
+
+    pub fn changed_paths(&self, base: &str, tree: &str) -> io::Result<Vec<PathBuf>> {
+        let output = self.output(
+            self.command().args([
+                "diff",
+                "--name-only",
+                "--no-renames",
+                "-z",
+                base,
+                tree,
+                "--",
+            ]),
+            "diff",
+        )?;
+        Ok(nul_entries(&output)
+            .map(|path| PathBuf::from(OsStr::from_bytes(path)))
+            .collect())
     }
 
     pub fn materialize(&self, tree: &str, checkout: &Path) -> io::Result<()> {

@@ -25,9 +25,10 @@ into a separate directory. The checker runs there with temporary `HOME` and
 `TMPDIR` and an inherited `PATH`. Use a trusted checker and repository. The
 temporary directory and environment are not an operating-system sandbox.
 
-Stdout contains one JSON object with `state`, `base`, and `tree`. The object IDs
-are present once a candidate has run through the checker. Early errors report
-null IDs. Diagnostics go to stderr, including checker stderr.
+Stdout contains one JSON object with `state`, `base`, `tree`, `policy`, and
+`checks`. The manual checker form returns a null `policy` and an empty `checks`
+list. Candidate object IDs are present once preparation and the check report
+are available. Diagnostics go to stderr, including checker stderr.
 
 | Exit code | State | Meaning |
 | --- | --- | --- |
@@ -77,11 +78,80 @@ symbolic ref yields `BLOCKED`. When there is no successful proposal, `commit`
 and `outcome` are null. A failed ref transaction can leave an unreferenced Git
 object behind. A retry rechecks the tree and the state of both refs.
 
+## Committed policy and initialization
+
+Run `apk2 init --root ROOT --identity github.com/OWNER/REPO` from the target
+worktree. It creates any missing `.apk2/policy.toml`, `TASK.md`,
+`.apk2/AGENT_RULES.md`, and `.claude/settings.json`. Existing files are skipped.
+Point the agent's `AGENTS.md` or `CLAUDE.md` to `.apk2/AGENT_RULES.md`. The owner
+configures at least one check and commits the initial setup. For example:
+
+```toml
+schema = 1
+identity = "github.com/owner/repo"
+note = "TASK.md"
+accepted_ref = "refs/remotes/origin/main"
+protected = [".apk2/", ".claude/settings.json", ".github/workflows/"]
+
+[checks.unit]
+run = ["cargo", "test", "--locked"]
+
+[hook]
+deny = [["git", "commit"], ["git", "push"], ["gh", "pr", "merge"]]
+allow = [["git", "push", "origin", "refs/apk2/proposals/*:refs/heads/apk2/*"]]
+```
+
+This abbreviated hook policy illustrates the format. `init` generates the
+full default deny list. The accepted ref defaults to the resolved origin
+branch during initialization when available.
+
+Omit `-- /absolute/checker` to run the committed checks in file order. `gate`
+and `propose` read policy from `--base`. Repeated `--check NAME` selects checks
+while retaining file order. The first failing check stops the run. `policy`
+is the Git blob ID and `checks` records each attempted name and exit code.
+Exit 1 rejects the candidate. A start failure, interruption, or another
+nonzero exit returns `ERROR`.
+
+A protected change needs a separate PR and owner approval. Add
+`--protected-change` only when every selected path is protected. The report
+then sets `protected_change` to `true`. A mixed selection is blocked. The manual
+checker form is available for base commits without a policy.
+
+## Claude Code hook
+
+`apk2 hook claude` reads the [PreToolUse event](https://code.claude.com/docs/en/hooks#pretooluse)
+and the committed `HEAD` policy. A blocked Bash command exits 2 and its stderr
+reaches Claude. Other tools proceed. The standard transfer is a single push
+from a proposal ref to its namespace on `origin`, with force options excluded.
+If Claude settings already exist, an owner can add the hook explicitly.
+`apk2` must be on the Claude session's `PATH`, or the hook blocks every Bash
+command.
+
+The hook catches accidental direct commands. Scripts, aliases and subprocesses
+can run outside its check. GitHub enforces repository permissions.
+
+## Workflow in six commands
+
+Run the first command in the repository root. Before command two, the owner
+adds the project check to the policy and commits the setup. Edit the intended
+file before command four. Run the last command in a fresh clone after the owner
+accepts the proposed commit.
+
+```sh
+apk2 init --root "$PWD" --identity github.com/owner/repo
+apk2 task check
+apk2 task decide --decision "Run the pilot" --reason "Fixture ready" --by Owner --evidence "Review 42" --next "Review the proposal"
+apk2 propose --root "$PWD" --identity github.com/owner/repo --base "$(git rev-parse HEAD)" --source-ref refs/heads/main --proposal pilot --message "Pilot change" --path TASK.md --path record.txt
+git push origin refs/apk2/proposals/pilot:refs/heads/apk2/pilot
+apk2 task view
+```
+
 ## Task note
 
 Keep the task note in a regular UTF-8 Markdown file in the repository. Supply
-its relative path with `--note`. Run these examples from the repository root.
-From a subdirectory, pass the repository root explicitly in `--root`.
+its relative path with `--note` or configure `note` in the `HEAD` policy.
+Run these examples from the repository root. An explicit `--root` also
+selects the target repository when the current directory is elsewhere.
 
 ```sh
 apk2 task check --root "$PWD" --identity github.com/OWNER/REPO --note TASK.md
@@ -115,8 +185,9 @@ Not allowed:
 `check` emits JSON with `state`, `note`, and line-numbered `violations`.
 `view` emits a deterministic view with the note path and line for each item.
 Decisions present at `--accepted-at REF` are `accepted`. Other decisions are
-`proposed`. The default accepted ref is `refs/remotes/origin/HEAD`. Use
-`--accepted-at` if the clone has no default remote ref. An unresolved ref or a
+`proposed`. Without an explicit ref, apk2 uses `accepted_ref` from the
+`HEAD` policy, then `refs/remotes/origin/HEAD` if the field is absent. Use
+`--accepted-at` if the configured or default ref cannot be resolved. An unresolved ref or a
 view over 16,000 characters returns `BLOCKED` with no partial view.
 
 `decide` records the decision in the working copy and optionally replaces the

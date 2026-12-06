@@ -1,0 +1,472 @@
+use serde_json::Value;
+use std::fs;
+use std::path::PathBuf;
+use std::process::{Command, Output};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+static FIXTURE: AtomicUsize = AtomicUsize::new(0);
+const POLICY: &str = "schema = 1\nidentity = 'github.com/example/pilot'\nprotected = ['.apk2/', '.github/workflows/']\n[hook]\ndeny = [['git', 'commit'], ['git', 'push']]\nallow = [['git', 'push', 'origin', 'refs/apk2/proposals/*:refs/heads/apk2/*']]\n";
+const CHECK: &str = "[checks.unit]\nrun = ['sh', '-c', 'exit 0']\n";
+
+struct Repo(PathBuf);
+
+impl Repo {
+    fn new() -> Self {
+        let root = std::env::temp_dir().join(format!(
+            "apk2-policy-{}-{}",
+            std::process::id(),
+            FIXTURE.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir(&root).unwrap();
+        let repo = Repo(root.canonicalize().unwrap());
+        repo.git(&["init", "-qb", "main"]);
+        repo.git(&[
+            "remote",
+            "add",
+            "origin",
+            "https://github.com/example/pilot.git",
+        ]);
+        fs::write(repo.0.join("input"), "sample\n").unwrap();
+        repo.commit();
+        repo
+    }
+
+    fn git(&self, args: &[&str]) -> String {
+        let output = Command::new("git")
+            .current_dir(&self.0)
+            .args([
+                "-c",
+                "user.name=Fixture",
+                "-c",
+                "user.email=fixture@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+            ])
+            .args(args)
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        String::from_utf8(output.stdout).unwrap().trim().to_owned()
+    }
+
+    fn commit(&self) {
+        self.git(&["add", "--", "."]);
+        self.git(&["commit", "-qm", "Fixture"]);
+    }
+
+    fn policy(&self, text: &str) {
+        fs::create_dir_all(self.0.join(".apk2")).unwrap();
+        fs::write(self.0.join(".apk2/policy.toml"), text).unwrap();
+    }
+
+    fn gate(&self, args: &[&str]) -> Output {
+        self.apk2(
+            &[
+                "gate",
+                "--root",
+                self.0.to_str().unwrap(),
+                "--identity",
+                "github.com/example/pilot",
+                "--base",
+                &self.git(&["rev-parse", "HEAD"]),
+            ],
+            args,
+        )
+    }
+
+    fn apk2(&self, base: &[&str], args: &[&str]) -> Output {
+        Command::new(env!("CARGO_BIN_EXE_apk2"))
+            .current_dir(&self.0)
+            .args(base)
+            .args(args)
+            .output()
+            .unwrap()
+    }
+}
+
+impl Drop for Repo {
+    fn drop(&mut self) {
+        fs::remove_dir_all(&self.0).unwrap();
+    }
+}
+
+fn report(output: Output, code: i32, state: &str) -> Value {
+    assert_eq!(
+        output.status.code(),
+        Some(code),
+        "{}\n{}",
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let value: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(value["state"], state, "{value}");
+    value
+}
+
+#[test]
+fn rejects_missing_malformed_unknown_and_mismatched_policy() {
+    let repo = Repo::new();
+    report(repo.gate(&["--path", "input"]), 3, "BLOCKED");
+    for (policy, field) in [
+        ("schema [".to_owned(), "policy"),
+        (format!("unknown = true\n{POLICY}"), "unknown"),
+        (POLICY.replace("schema = 1", "schema = 2"), "schema"),
+        (POLICY.replace("example/pilot", "example/other"), "identity"),
+        (
+            format!("{POLICY}[checks.empty]\nrun = []\n"),
+            "checks.empty.run",
+        ),
+        (format!("{POLICY}{CHECK}extra = true\n"), "extra"),
+    ] {
+        repo.policy(&policy);
+        repo.commit();
+        let output = repo.gate(&["--path", "input"]);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains(".apk2/policy.toml:") && stderr.contains(field),
+            "{stderr}"
+        );
+        report(output, 3, "BLOCKED");
+    }
+}
+
+#[test]
+fn policy_is_read_from_the_basis_even_with_dirty_policy() {
+    let repo = Repo::new();
+    repo.policy(&format!("{POLICY}{CHECK}"));
+    repo.commit();
+    let blob = repo.git(&["rev-parse", "HEAD:.apk2/policy.toml"]);
+    repo.policy("invalid in checkout");
+    let value = report(repo.gate(&["--path", "input"]), 0, "PASS");
+    assert_eq!(value["policy"], blob);
+    assert_eq!(
+        value["checks"],
+        serde_json::json!([{"name":"unit","exit":0}])
+    );
+}
+
+#[test]
+fn checks_run_in_file_order_and_stop_at_first_failure() {
+    let repo = Repo::new();
+    repo.policy(&format!("{POLICY}[checks.z_first]\nrun = ['sh', '-c', 'exit 0']\n[checks.a_last]\nrun = ['sh', '-c', 'exit 1']\n"));
+    repo.commit();
+    let value = report(repo.gate(&["--path", "input"]), 1, "REJECTED");
+    assert_eq!(
+        value["checks"],
+        serde_json::json!([{"name":"z_first","exit":0},{"name":"a_last","exit":1}])
+    );
+    let value = report(
+        repo.gate(&["--path", "input", "--check", "a_last"]),
+        1,
+        "REJECTED",
+    );
+    assert_eq!(
+        value["checks"],
+        serde_json::json!([{"name":"a_last","exit":1}])
+    );
+    repo.policy(&format!("{POLICY}[checks.z_first]\nrun = ['sh', '-c', 'exit 3']\n[checks.a_last]\nrun = ['sh', '-c', 'exit 0']\n"));
+    repo.commit();
+    let value = report(repo.gate(&["--path", "input"]), 2, "ERROR");
+    assert_eq!(
+        value["checks"],
+        serde_json::json!([{"name":"z_first","exit":3}])
+    );
+}
+
+#[test]
+fn unknown_or_missing_check_is_blocked() {
+    let repo = Repo::new();
+    repo.policy(POLICY);
+    repo.commit();
+    report(repo.gate(&["--path", "input"]), 3, "BLOCKED");
+    repo.policy(&format!("{POLICY}{CHECK}"));
+    repo.commit();
+    report(
+        repo.gate(&["--path", "input", "--check", "unknown"]),
+        3,
+        "BLOCKED",
+    );
+}
+
+#[test]
+fn protected_paths_require_a_separate_explicit_proposal() {
+    let repo = Repo::new();
+    repo.policy(&format!("{POLICY}{CHECK}"));
+    fs::create_dir_all(repo.0.join(".github/workflows")).unwrap();
+    repo.commit();
+    fs::write(repo.0.join(".github/workflows/new.yml"), "name: example\n").unwrap();
+    for path in [".github/workflows/new.yml", ".github"] {
+        report(repo.gate(&["--path", path]), 3, "BLOCKED");
+    }
+    let accepted = report(
+        repo.gate(&["--path", ".github/workflows/new.yml", "--protected-change"]),
+        0,
+        "PASS",
+    );
+    assert_eq!(accepted["protected_change"], true);
+    report(
+        repo.gate(&[
+            "--path",
+            ".github/workflows/new.yml",
+            "--path",
+            "input",
+            "--protected-change",
+        ]),
+        3,
+        "BLOCKED",
+    );
+    report(
+        repo.gate(&[
+            "--path",
+            ".github/workflows/new.yml",
+            "--",
+            "/bin/sh",
+            "-c",
+            "exit 0",
+        ]),
+        3,
+        "BLOCKED",
+    );
+}
+
+#[test]
+fn task_uses_head_policy_defaults_without_origin_head() {
+    let repo = Repo::new();
+    repo.policy(&format!(
+        "note = 'TASK.md'\naccepted_ref = 'refs/heads/main'\n{POLICY}"
+    ));
+    fs::write(repo.0.join("TASK.md"), "## Goal and acceptance\n- Check passes\n## Decisions\n| Decision | Reason | Decided by | Evidence |\n| --- | --- | --- | --- |\n| Run | Ready | Owner | check |\n## Scope of approval\nAllowed:\n- Run tests\nNot allowed:\n- Merge\n## Next step\n- Review\n").unwrap();
+    repo.commit();
+    repo.policy("uncommitted and invalid");
+    report(repo.apk2(&["task", "check"], &[]), 0, "PASS");
+    let view = repo.apk2(&["task", "view"], &[]);
+    assert!(
+        view.status.success(),
+        "{}",
+        String::from_utf8_lossy(&view.stderr)
+    );
+    assert!(String::from_utf8_lossy(&view.stdout).contains("accepted — Run"));
+    report(
+        repo.apk2(&["task", "check"], &["--accepted-at", "refs/heads/missing"]),
+        3,
+        "BLOCKED",
+    );
+}
+
+#[test]
+fn ignores_remote_tracking_refs_but_still_checks_local_branches() {
+    let repo = Repo::new();
+    let root = repo.0.to_str().unwrap();
+    for (name, code, state) in [
+        ("refs/remotes/origin/x", 0, "PASS"),
+        ("refs/heads/x", 2, "ERROR"),
+    ] {
+        report(
+            repo.gate(&[
+                "--path",
+                "input",
+                "--",
+                "/bin/sh",
+                "-c",
+                "git -C \"$1\" update-ref \"$2\" HEAD",
+                "checker",
+                root,
+                name,
+            ]),
+            code,
+            state,
+        );
+    }
+}
+
+#[test]
+fn init_creates_only_missing_files_and_keeps_mtimes_on_retry() {
+    let repo = Repo::new();
+    repo.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    repo.git(&[
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
+        "refs/remotes/origin/main",
+    ]);
+    fs::create_dir(repo.0.join(".claude")).unwrap();
+    fs::write(
+        repo.0.join(".claude/settings.json"),
+        "{\"existing\":true}\n",
+    )
+    .unwrap();
+    let args = [
+        "init",
+        "--root",
+        repo.0.to_str().unwrap(),
+        "--identity",
+        "github.com/example/pilot",
+    ];
+    let first = report(repo.apk2(&args, &[]), 0, "PASS");
+    assert_eq!(first["created"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        first["skipped"],
+        serde_json::json!([".claude/settings.json"])
+    );
+    assert!(fs::read_to_string(repo.0.join(".apk2/policy.toml"))
+        .unwrap()
+        .contains("accepted_ref = \"refs/remotes/origin/main\""));
+    let files = [
+        ".apk2/policy.toml",
+        "TASK.md",
+        ".apk2/AGENT_RULES.md",
+        ".claude/settings.json",
+    ];
+    let snapshot = || {
+        files.map(|path| {
+            let path = repo.0.join(path);
+            (
+                fs::read(&path).unwrap(),
+                fs::metadata(path).unwrap().modified().unwrap(),
+            )
+        })
+    };
+    let before = snapshot();
+    let second = report(repo.apk2(&args, &[]), 0, "PASS");
+    assert_eq!(second["created"], serde_json::json!([]));
+    assert_eq!(second["skipped"], serde_json::json!(files));
+    assert_eq!(snapshot(), before);
+    repo.commit();
+    report(repo.apk2(&["task", "check"], &[]), 0, "PASS");
+
+    let fresh = Repo::new();
+    report(
+        fresh.apk2(
+            &[
+                "init",
+                "--root",
+                fresh.0.to_str().unwrap(),
+                "--identity",
+                "github.com/example/pilot",
+            ],
+            &[],
+        ),
+        0,
+        "PASS",
+    );
+    let settings: Value =
+        serde_json::from_slice(&fs::read(fresh.0.join(".claude/settings.json")).unwrap()).unwrap();
+    assert_eq!(
+        settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"],
+        "apk2 hook claude || exit 2"
+    );
+}
+
+#[test]
+fn claude_hook_checks_committed_policy_and_blocks_disallowed_commands() {
+    use std::io::Write;
+    use std::process::Stdio;
+    let repo = Repo::new();
+    let hook = |tool: &str, command: &str, code: i32| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_apk2"))
+            .current_dir(&repo.0)
+            .args(["hook", "claude"])
+            .stdin(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(
+                serde_json::json!({"tool_name":tool,"tool_input":{"command":command}})
+                    .to_string()
+                    .as_bytes(),
+            )
+            .unwrap();
+        let out = child.wait_with_output().unwrap();
+        assert_eq!(
+            out.status.code(),
+            Some(code),
+            "{command}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    };
+    hook("Read", "git commit", 0);
+    hook("Bash", "echo harmless", 2);
+    repo.policy(POLICY);
+    repo.commit();
+    repo.policy("invalid in checkout");
+    for (command, code) in [
+        ("git -C x commit", 2),
+        ("echo a && git push --force origin main", 2),
+        (
+            "git push origin 'refs/apk2/proposals/unit:refs/heads/apk2/unit'",
+            0,
+        ),
+        (
+            "git push origin +refs/apk2/proposals/unit:refs/heads/apk2/unit",
+            2,
+        ),
+        (
+            "git push origin refs/apk2/proposals/unit:refs/heads/apk2/unit refs/heads/main",
+            2,
+        ),
+        ("echo 'git commit' | cat", 0),
+        ("echo x || git -c a=b commit", 2),
+        ("printf a; git commit", 2),
+        ("echo x\ngit commit", 2),
+    ] {
+        hook("Bash", command, code);
+    }
+}
+
+#[test]
+fn a_manual_checker_cannot_replace_committed_checks() {
+    let repo = Repo::new();
+    repo.policy(&format!(
+        "{POLICY}[checks.unit]\nrun = ['sh', '-c', 'exit 1']\n"
+    ));
+    repo.commit();
+    repo.git(&["config", "user.name", "Fixture"]);
+    repo.git(&["config", "user.email", "fixture@example.invalid"]);
+    fs::write(repo.0.join("input"), "updated\n").unwrap();
+    let manual = ["--path", "input", "--", "/usr/bin/true"];
+    let gate = repo.gate(&manual);
+    let base = repo.git(&["rev-parse", "HEAD"]);
+    let proposal = repo.apk2(
+        &[
+            "propose",
+            "--root",
+            repo.0.to_str().unwrap(),
+            "--identity",
+            "github.com/example/pilot",
+            "--base",
+            &base,
+            "--source-ref",
+            "refs/heads/main",
+            "--proposal",
+            "manual",
+            "--message",
+            "Manual check",
+        ],
+        &manual,
+    );
+    assert_eq!(
+        [gate.status.code(), proposal.status.code()],
+        [Some(3), Some(3)]
+    );
+    for result in [gate, proposal] {
+        let diagnostics = String::from_utf8_lossy(&result.stderr).into_owned();
+        report(result, 3, "BLOCKED");
+        assert!(
+            diagnostics.contains("policy present: omit `-- checker` to run the committed checks"),
+            "{diagnostics}"
+        );
+    }
+    assert!(repo
+        .git(&["for-each-ref", "refs/apk2/proposals/"])
+        .is_empty());
+    report(repo.gate(&["--path", "input"]), 1, "REJECTED");
+}

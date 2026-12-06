@@ -7,8 +7,9 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use crate::gate::{is_relative_repo_path, resolve_root, Failure, State};
-use crate::repository::Git;
+use crate::gate::{is_relative_repo_path, Failure, State};
+use crate::policy;
+use crate::repository::{github_identity, Git};
 
 const DEFAULT_ACCEPTED: &str = "refs/remotes/origin/HEAD";
 const VIEW_LIMIT: usize = 16_000;
@@ -21,8 +22,8 @@ const COLUMNS: [&str; 4] = ["Decision", "Reason", "Decided by", "Evidence"];
 const NO_DECISION: [&str; 4] = ["none so far"; 4];
 
 enum Mode {
-    Check(String),
-    View(String),
+    Check(Option<String>),
+    View(Option<String>),
     Decide {
         cells: [String; 4],
         next: Option<String>,
@@ -31,9 +32,9 @@ enum Mode {
 
 struct Request {
     mode: Mode,
-    root: PathBuf,
-    identity: String,
-    note: PathBuf,
+    root: Option<PathBuf>,
+    identity: Option<String>,
+    note: Option<PathBuf>,
 }
 
 struct Violation {
@@ -125,9 +126,21 @@ pub fn command(mut args: impl Iterator<Item = OsString>, usage: &str) -> ExitCod
             return ExitCode::from(3);
         }
     };
-    let note_name = request.note.to_string_lossy();
-    let note_json = json_string(&note_name);
-    match execute(&request) {
+    let location = locate(&request);
+    let note_path = location
+        .as_ref()
+        .map(|(_, note, _)| note)
+        .ok()
+        .or(request.note.as_ref());
+    let note_name = note_path.map(|path| path.to_string_lossy().into_owned());
+    let note_json = note_name
+        .as_deref()
+        .map_or_else(|| "null".to_owned(), json_string);
+    match location
+        .map_err(TaskError::from)
+        .and_then(|(root, note, accepted)| {
+            execute(&request.mode, &root, &note, accepted.as_deref())
+        }) {
         Ok(TaskOutput::Checked) => {
             print_status("PASS", &note_json, false, &[]);
             ExitCode::SUCCESS
@@ -144,7 +157,7 @@ pub fn command(mut args: impl Iterator<Item = OsString>, usage: &str) -> ExitCod
             for violation in &violations {
                 eprintln!(
                     "apk2: {}:{}: {}: {}",
-                    note_name.escape_debug(),
+                    note_name.as_deref().unwrap_or("note").escape_debug(),
                     violation.line,
                     violation.field,
                     violation.problem
@@ -191,8 +204,8 @@ fn parse_args(
             return Err(invalid());
         }
     }
-    let root = PathBuf::from(options.remove("--root").ok_or_else(invalid)?);
-    let note = PathBuf::from(options.remove("--note").ok_or_else(invalid)?);
+    let root = options.remove("--root").map(PathBuf::from);
+    let note = options.remove("--note").map(PathBuf::from);
     let mut text = |option: &str| {
         options
             .remove(option)
@@ -200,7 +213,7 @@ fn parse_args(
             .transpose()
             .map_err(|_| invalid())
     };
-    let identity = text("--identity")?.ok_or_else(invalid)?;
+    let identity = text("--identity")?;
     let mode = if action == "decide" {
         Mode::Decide {
             cells: [
@@ -212,7 +225,7 @@ fn parse_args(
             next: text("--next")?,
         }
     } else {
-        let accepted = text("--accepted-at")?.unwrap_or_else(|| DEFAULT_ACCEPTED.to_owned());
+        let accepted = text("--accepted-at")?;
         if action == "check" {
             Mode::Check(accepted)
         } else {
@@ -227,21 +240,74 @@ fn parse_args(
     })
 }
 
-fn execute(request: &Request) -> Result<TaskOutput, TaskError> {
-    let root = resolve_root(&request.root, &request.identity)?;
-    let (source, metadata) = read_note(&root, &request.note)?;
-    let note = validate(&source)?;
+fn locate(request: &Request) -> Result<(PathBuf, PathBuf, Option<String>), Failure> {
+    let explicit = request
+        .root
+        .as_ref()
+        .map(|path| path.canonicalize())
+        .transpose()
+        .map_err(|error| Failure::blocked(format!("invalid expected workspace root: {error}")))?;
+    let directory = match &explicit {
+        Some(root) => root.clone(),
+        None => std::env::current_dir()?,
+    };
+    let root = Git::new(&directory).root().map_err(|error| {
+        Failure::blocked(format!("cannot discover a Git working tree: {error}"))
+    })?;
+    if explicit.is_some_and(|expected| expected != root) {
+        return Err(Failure::blocked(
+            "discovered Git root differs from expected workspace",
+        ));
+    }
     let git = Git::new(&root);
-    match &request.mode {
+    let origin = git
+        .origin()
+        .map_err(|error| Failure::blocked(format!("cannot resolve origin: {error}")))?;
+    let mismatch = || Failure::blocked("unsupported origin or GitHub repository identity mismatch");
+    let identity = github_identity(&origin).ok_or_else(mismatch)?;
+    if request
+        .identity
+        .as_ref()
+        .is_some_and(|expected| *expected != identity)
+    {
+        return Err(mismatch());
+    }
+    let loaded = policy::head(&git, &identity)?.map(|value| value.policy);
+    let note = request
+        .note
+        .clone()
+        .or_else(|| loaded.as_ref()?.note.as_ref().map(PathBuf::from))
+        .ok_or_else(|| {
+            Failure::blocked("pass --note or configure note in .apk2/policy.toml at HEAD")
+        })?;
+    Ok((root, note, loaded.and_then(|policy| policy.accepted_ref)))
+}
+
+fn execute(
+    mode: &Mode,
+    root: &Path,
+    path: &Path,
+    accepted: Option<&str>,
+) -> Result<TaskOutput, TaskError> {
+    let (source, metadata) = read_note(root, path)?;
+    let note = validate(&source)?;
+    let git = Git::new(root);
+    match mode {
         Mode::Check(revision) => {
-            accepted_commit(&git, revision)?;
+            accepted_commit(
+                &git,
+                revision.as_deref().or(accepted).unwrap_or(DEFAULT_ACCEPTED),
+            )?;
             Ok(TaskOutput::Checked)
         }
         Mode::View(revision) => {
-            let commit = accepted_commit(&git, revision)?;
-            let relative: PathBuf = request.note.components().collect();
+            let commit = accepted_commit(
+                &git,
+                revision.as_deref().or(accepted).unwrap_or(DEFAULT_ACCEPTED),
+            )?;
+            let relative: PathBuf = path.components().collect();
             let accepted = git.note_at(&commit, &relative)?.unwrap_or_default();
-            let view = render_note(&note, &request.note, &accepted);
+            let view = render_note(&note, path, &accepted);
             let size = view.chars().count();
             if size > VIEW_LIMIT {
                 return Err(Failure::blocked(format!(
@@ -261,8 +327,8 @@ fn execute(request: &Request) -> Result<TaskOutput, TaskError> {
                 .expect("validated decision table")
                 .line
                 .number;
-            replace_note(&root, &request.note, &source, &updated, &metadata)?;
-            validate(&read_note(&root, &request.note)?.0)?;
+            replace_note(root, path, &source, &updated, &metadata)?;
+            validate(&read_note(root, path)?.0)?;
             Ok(TaskOutput::Decision(line))
         }
     }
@@ -715,9 +781,12 @@ fn render_note(note: &Note<'_>, path: &Path, accepted: &str) -> String {
             append(item.line.number, label, item.text);
         }
     }
+    if let Some(row) = note.decisions.iter().find(|row| row.cells == NO_DECISION) {
+        append(row.line.number, DECISIONS, "none so far");
+    }
     for (status, wanted) in [("accepted", true), ("proposed", false)] {
         for row in &note.decisions {
-            if accepted.contains(&row.cells) == wanted {
+            if row.cells != NO_DECISION && accepted.contains(&row.cells) == wanted {
                 append(row.line.number, status, &row.cells.join(" | "));
             }
         }

@@ -158,6 +158,8 @@ fn checks_valid_notes_and_renders_a_deterministic_sourced_view() {
     let view = String::from_utf8(first.stdout).unwrap();
     let lines: Vec<_> = view.lines().collect();
     assert_eq!(lines.len(), 5);
+    assert_eq!(lines[3], "note.md:9 Decisions — none so far");
+    assert!(!view.contains("accepted") && !view.contains("proposed"));
     for (line, source) in lines.iter().zip([18, 13, 15, 9, 4]) {
         assert!(line.starts_with(&format!("note.md:{source} ")), "{line}");
     }
@@ -291,22 +293,27 @@ fn blocks_missing_accepted_refs_and_treats_a_missing_historical_note_as_proposed
     state(&repo.task("view", &[]), 3, "BLOCKED");
     repo.git(&["rm", "--cached", "--", NOTE]);
     repo.git(&["commit", "-qm", "Note absent from accepted ref"]);
+    repo.write(&CONTENT.replace(
+        "| none so far | none so far | none so far | none so far |",
+        "| Proceed | Good | Owner | run 1 |",
+    ));
     let view = repo.task("view", &["--accepted-at", ACCEPTED]);
     expect_code(&view, 0);
     assert!(String::from_utf8_lossy(&view.stdout).contains("proposed"));
 }
 
 #[test]
-fn blocks_the_same_foreign_root_and_identity_as_gate() {
+fn blocks_non_root_paths_and_mismatched_identity() {
     let repo = Repo::new();
-    let foreign = Repo::new();
+    let subdir = repo.0.join("subdir");
+    fs::create_dir(&subdir).unwrap();
     for action in ["check", "view", "decide"] {
         let args = if action == "decide" {
             &DECISION[..]
         } else {
             &[]
         };
-        let output = repo.run_at(action, &foreign.0, IDENTITY, Path::new(NOTE), args);
+        let output = repo.run_at(action, &subdir, IDENTITY, Path::new(NOTE), args);
         state(&output, 3, "BLOCKED");
         assert_eq!(
             output.stderr,
@@ -458,5 +465,30 @@ fn reports_missing_and_invalid_utf8_notes_as_errors() {
         };
         state(&repo.task(action, args), 2, "ERROR");
         assert_eq!(fs::read(repo.0.join(NOTE)).unwrap(), [0xff]);
+    }
+}
+
+#[test]
+fn task_accepts_an_explicit_root_from_outside_a_repository() {
+    let repo = Repo::new();
+    let outside = repo.0.parent().unwrap();
+    let discovery = Command::new("git")
+        .current_dir(outside)
+        .args(["rev-parse", "--show-toplevel"])
+        .output()
+        .unwrap();
+    assert!(!discovery.status.success());
+    fs::write(repo.0.join("TASK.md"), CONTENT).unwrap();
+    for identity in [&["--identity", IDENTITY][..], &[]] {
+        let output = Command::new(env!("CARGO_BIN_EXE_apk2"))
+            .current_dir(outside)
+            .args(["task", "view", "--root"])
+            .arg(&repo.0)
+            .args(identity)
+            .args(["--note", "TASK.md"])
+            .output()
+            .unwrap();
+        expect_code(&output, 0);
+        assert!(String::from_utf8_lossy(&output.stdout).contains("TASK.md:18 Next step"));
     }
 }
