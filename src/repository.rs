@@ -9,6 +9,33 @@ use std::process::{Command, Output, Stdio};
 
 use crate::blob_batch::BlobBatch;
 
+pub const DEFAULT_HOOK_DENY: &[&[&str]] = &[
+    &["git", "commit"],
+    &["git", "push"],
+    &["git", "reset"],
+    &["git", "rebase"],
+    &["git", "merge"],
+    &["git", "cherry-pick"],
+    &["git", "revert"],
+    &["git", "tag"],
+    &["git", "update-ref"],
+    &["git", "clean"],
+    &["git", "branch", "-D"],
+    &["git", "branch", "-f"],
+    &["gh", "pr", "merge"],
+    &["gh", "release"],
+    &["gh", "ruleset"],
+    &["gh", "repo", "edit"],
+    &["gh", "api", "-X"],
+    &["gh", "api", "--method"],
+];
+pub const DEFAULT_HOOK_ALLOW: &[&[&str]] = &[&[
+    "git",
+    "push",
+    "origin",
+    "refs/apk2/proposals/*:refs/heads/apk2/*",
+]];
+
 pub struct Git<'a> {
     directory: &'a Path,
 }
@@ -112,6 +139,16 @@ impl<'a> Git<'a> {
         )?;
         let url = output.strip_suffix(b"\n").unwrap_or(&output);
         String::from_utf8(url.to_vec()).map_err(io::Error::other)
+    }
+
+    pub fn origin_default_ref(&self) -> io::Result<Option<String>> {
+        let target = self.optional_head(&["symbolic-ref", "-q", "refs/remotes/origin/HEAD"])?;
+        let target = String::from_utf8(target).map_err(io::Error::other)?;
+        let target = target.trim_end_matches('\n');
+        Ok(
+            (target.starts_with("refs/remotes/origin/") && self.commit(target).is_ok())
+                .then(|| target.to_owned()),
+        )
     }
 
     pub fn commit(&self, base: &str) -> io::Result<String> {

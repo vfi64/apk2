@@ -284,3 +284,58 @@ fn ignores_remote_tracking_refs_but_still_checks_local_branches() {
         );
     }
 }
+
+#[test]
+fn init_creates_only_missing_files_and_keeps_mtimes_on_retry() {
+    let repo = Repo::new();
+    repo.git(&["update-ref", "refs/remotes/origin/main", "HEAD"]);
+    repo.git(&[
+        "symbolic-ref",
+        "refs/remotes/origin/HEAD",
+        "refs/remotes/origin/main",
+    ]);
+    fs::create_dir(repo.0.join(".claude")).unwrap();
+    fs::write(
+        repo.0.join(".claude/settings.json"),
+        "{\"existing\":true}\n",
+    )
+    .unwrap();
+    let args = [
+        "init",
+        "--root",
+        repo.0.to_str().unwrap(),
+        "--identity",
+        "github.com/example/pilot",
+    ];
+    let first = report(repo.apk2(&args, &[]), 0, "PASS");
+    assert_eq!(first["created"].as_array().unwrap().len(), 3);
+    assert_eq!(
+        first["skipped"],
+        serde_json::json!([".claude/settings.json"])
+    );
+    assert!(fs::read_to_string(repo.0.join(".apk2/policy.toml"))
+        .unwrap()
+        .contains("accepted_ref = \"refs/remotes/origin/main\""));
+    let files = [
+        ".apk2/policy.toml",
+        "TASK.md",
+        ".apk2/AGENT_RULES.md",
+        ".claude/settings.json",
+    ];
+    let snapshot = || {
+        files.map(|path| {
+            let path = repo.0.join(path);
+            (
+                fs::read(&path).unwrap(),
+                fs::metadata(path).unwrap().modified().unwrap(),
+            )
+        })
+    };
+    let before = snapshot();
+    let second = report(repo.apk2(&args, &[]), 0, "PASS");
+    assert_eq!(second["created"], serde_json::json!([]));
+    assert_eq!(second["skipped"], serde_json::json!(files));
+    assert_eq!(snapshot(), before);
+    repo.commit();
+    report(repo.apk2(&["task", "check"], &[]), 0, "PASS");
+}

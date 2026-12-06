@@ -1,5 +1,6 @@
 mod blob_batch;
 mod gate;
+mod init;
 mod policy;
 mod proposal;
 mod repository;
@@ -14,6 +15,8 @@ use gate::{Failure, Report, Request, State};
 
 const USAGE: &str =
     "usage: apk2 gate --root ROOT --identity github.com/OWNER/REPO --base COMMIT --path PATH [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]\n       apk2 propose --root ROOT --identity github.com/OWNER/REPO --base COMMIT --source-ref REF --proposal NAME --message TEXT --path PATH [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]";
+
+const INIT_USAGE: &str = "usage: apk2 init --root ROOT --identity github.com/OWNER/REPO";
 
 const TASK_USAGE: &str = "usage: apk2 task check|view [--root ROOT] [--identity github.com/OWNER/REPO] [--note PATH] [--accepted-at REF]\n       apk2 task decide [--root ROOT] [--identity github.com/OWNER/REPO] [--note PATH] --decision TEXT --reason TEXT --by NAME --evidence TEXT [--next TEXT]";
 
@@ -100,6 +103,9 @@ fn main() -> ExitCode {
     let command = args.next();
     if command.as_deref() == Some(std::ffi::OsStr::new("task")) {
         return task_note::command(args, TASK_USAGE);
+    }
+    if command.as_deref() == Some(std::ffi::OsStr::new("init")) {
+        return init::command(args, INIT_USAGE);
     }
     let is_proposal = command.as_ref().is_some_and(|value| value == "propose");
     let result = if is_proposal || command.as_ref().is_some_and(|value| value == "gate") {
