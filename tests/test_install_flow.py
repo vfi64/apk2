@@ -97,6 +97,8 @@ class PackagedInstallFlow(unittest.TestCase):
             self.git(first, "push", bare, "refs/apk2/proposals/pilot:refs/heads/main")
             self.git(root, "clone", bare, second)
             self.git(second, "remote", "set-url", "origin", ORIGIN)
+            self.git(second, "config", "user.name", "APK2 fixture")
+            self.git(second, "config", "user.email", "fixture@example.invalid")
             self.assertEqual(self.git(second, "rev-parse", "HEAD"), final["commit"])
             after_view = apk(second, ["task", "view"])
             self.assertIn("accepted — Run the fixture", after_view)
@@ -104,6 +106,9 @@ class PackagedInstallFlow(unittest.TestCase):
             with (second / ".apk2/policy.toml").open("a", encoding="utf-8") as handle:
                 handle.write("\n# protected change\n")
             result(second, proposal(second, "protected", ".apk2/policy.toml"), "BLOCKED", 3)
+            settings = second / ".claude/settings.json"
+            settings.write_text("{}\n", encoding="utf-8")
+            result(second, proposal(second, "protected-hook", ".claude/settings.json"), "BLOCKED", 3)
 
 
 if __name__ == "__main__":

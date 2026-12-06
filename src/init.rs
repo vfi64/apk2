@@ -67,7 +67,9 @@ fn run(
             toml::Value::String(reference)
         ));
     }
-    policy.push_str("protected = [\".apk2/\", \".github/workflows/\"]\n\n[hook]\n");
+    policy.push_str(
+        "protected = [\".apk2/\", \".claude/settings.json\", \".github/workflows/\"]\n\n[hook]\n",
+    );
     for (field, patterns) in [("deny", DEFAULT_HOOK_DENY), ("allow", DEFAULT_HOOK_ALLOW)] {
         let value = toml::Value::try_from(patterns).map_err(io::Error::other)?;
         policy.push_str(&format!("{field} = {value}\n"));

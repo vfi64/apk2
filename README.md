@@ -91,7 +91,7 @@ schema = 1
 identity = "github.com/owner/repo"
 note = "TASK.md"
 accepted_ref = "refs/remotes/origin/main"
-protected = [".apk2/", ".github/workflows/"]
+protected = [".apk2/", ".claude/settings.json", ".github/workflows/"]
 
 [checks.unit]
 run = ["cargo", "test", "--locked"]
