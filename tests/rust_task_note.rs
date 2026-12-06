@@ -158,6 +158,8 @@ fn checks_valid_notes_and_renders_a_deterministic_sourced_view() {
     let view = String::from_utf8(first.stdout).unwrap();
     let lines: Vec<_> = view.lines().collect();
     assert_eq!(lines.len(), 5);
+    assert_eq!(lines[3], "note.md:9 Decisions — none so far");
+    assert!(!view.contains("accepted") && !view.contains("proposed"));
     for (line, source) in lines.iter().zip([18, 13, 15, 9, 4]) {
         assert!(line.starts_with(&format!("note.md:{source} ")), "{line}");
     }
@@ -291,6 +293,10 @@ fn blocks_missing_accepted_refs_and_treats_a_missing_historical_note_as_proposed
     state(&repo.task("view", &[]), 3, "BLOCKED");
     repo.git(&["rm", "--cached", "--", NOTE]);
     repo.git(&["commit", "-qm", "Note absent from accepted ref"]);
+    repo.write(&CONTENT.replace(
+        "| none so far | none so far | none so far | none so far |",
+        "| Proceed | Good | Owner | run 1 |",
+    ));
     let view = repo.task("view", &["--accepted-at", ACCEPTED]);
     expect_code(&view, 0);
     assert!(String::from_utf8_lossy(&view.stdout).contains("proposed"));

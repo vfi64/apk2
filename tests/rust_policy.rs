@@ -234,3 +234,27 @@ fn protected_paths_require_a_separate_explicit_proposal() {
         "BLOCKED",
     );
 }
+
+#[test]
+fn task_uses_head_policy_defaults_without_origin_head() {
+    let repo = Repo::new();
+    repo.policy(&format!(
+        "note = 'TASK.md'\naccepted_ref = 'refs/heads/main'\n{POLICY}"
+    ));
+    fs::write(repo.0.join("TASK.md"), "## Goal and acceptance\n- Check passes\n## Decisions\n| Decision | Reason | Decided by | Evidence |\n| --- | --- | --- | --- |\n| Run | Ready | Owner | check |\n## Scope of approval\nAllowed:\n- Run tests\nNot allowed:\n- Merge\n## Next step\n- Review\n").unwrap();
+    repo.commit();
+    repo.policy("uncommitted and invalid");
+    report(repo.apk2(&["task", "check"], &[]), 0, "PASS");
+    let view = repo.apk2(&["task", "view"], &[]);
+    assert!(
+        view.status.success(),
+        "{}",
+        String::from_utf8_lossy(&view.stderr)
+    );
+    assert!(String::from_utf8_lossy(&view.stdout).contains("accepted — Run"));
+    report(
+        repo.apk2(&["task", "check"], &["--accepted-at", "refs/heads/missing"]),
+        3,
+        "BLOCKED",
+    );
+}

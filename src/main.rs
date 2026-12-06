@@ -15,7 +15,7 @@ use gate::{Failure, Report, Request, State};
 const USAGE: &str =
     "usage: apk2 gate --root ROOT --identity github.com/OWNER/REPO --base COMMIT --path PATH [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]\n       apk2 propose --root ROOT --identity github.com/OWNER/REPO --base COMMIT --source-ref REF --proposal NAME --message TEXT --path PATH [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]";
 
-const TASK_USAGE: &str = "usage: apk2 task check|view --root ROOT --identity github.com/OWNER/REPO --note PATH [--accepted-at REF]\n       apk2 task decide --root ROOT --identity github.com/OWNER/REPO --note PATH --decision TEXT --reason TEXT --by NAME --evidence TEXT [--next TEXT]";
+const TASK_USAGE: &str = "usage: apk2 task check|view [--root ROOT] [--identity github.com/OWNER/REPO] [--note PATH] [--accepted-at REF]\n       apk2 task decide [--root ROOT] [--identity github.com/OWNER/REPO] [--note PATH] --decision TEXT --reason TEXT --by NAME --evidence TEXT [--next TEXT]";
 
 fn request(
     mut args: impl Iterator<Item = OsString>,

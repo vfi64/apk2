@@ -124,6 +124,13 @@ pub fn load(git: &Git<'_>, commit: &str, identity: &str) -> Result<Option<Loaded
     }))
 }
 
+pub fn head(git: &Git<'_>, identity: &str) -> Result<Option<Loaded>, Failure> {
+    let commit = git
+        .commit("HEAD")
+        .map_err(|error| invalid(1, "HEAD", error))?;
+    load(git, &commit, identity)
+}
+
 pub fn required(value: Option<Loaded>) -> Result<Loaded, Failure> {
     value.ok_or_else(|| invalid(1, "policy", "missing from the selected commit"))
 }
