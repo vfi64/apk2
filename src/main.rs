@@ -6,6 +6,7 @@ mod policy;
 mod proposal;
 mod repository;
 mod scratch;
+mod sync;
 mod task_note;
 
 use std::ffi::OsString;
@@ -22,12 +23,15 @@ const COMMANDS: &[&str] = &[
     "task decide",
     "init",
     "hook claude",
+    "sync",
 ];
 
 const USAGE: &str =
     "usage: apk2 gate --root ROOT --identity github.com/OWNER/REPO --base COMMIT --path PATH [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]\n       apk2 propose --root ROOT --identity github.com/OWNER/REPO --base COMMIT --source-ref REF --proposal NAME --message TEXT --path PATH [--revise] [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]";
 
 const INIT_USAGE: &str = "usage: apk2 init --root ROOT --identity github.com/OWNER/REPO";
+
+const SYNC_USAGE: &str = "usage: apk2 sync --root ROOT --identity github.com/OWNER/REPO";
 
 const HOOK_USAGE: &str = "usage: apk2 hook claude";
 
@@ -122,7 +126,7 @@ fn main() -> ExitCode {
     let command = args.next();
     if command.as_ref().is_some_and(|command| command == "--help") {
         println!(
-            "apk2 commands: {}\n{USAGE}\n{TASK_USAGE}\n{INIT_USAGE}\n{HOOK_USAGE}",
+            "apk2 commands: {}\n{USAGE}\n{TASK_USAGE}\n{INIT_USAGE}\n{HOOK_USAGE}\n{SYNC_USAGE}",
             COMMANDS.join(", ")
         );
         return ExitCode::SUCCESS;
@@ -139,6 +143,9 @@ fn main() -> ExitCode {
         }
         eprintln!("{HOOK_USAGE}");
         return ExitCode::from(2);
+    }
+    if command.as_ref().is_some_and(|command| command == "sync") {
+        return sync::command(args, SYNC_USAGE);
     }
     let is_proposal = command.as_ref().is_some_and(|value| value == "propose");
     let result = if is_proposal || command.as_ref().is_some_and(|value| value == "gate") {

@@ -105,6 +105,27 @@ pub fn resolve_root(expected_root: &Path, identity: &str) -> Result<PathBuf, Fai
     Ok(root)
 }
 
+pub fn workspace_args(
+    mut args: impl Iterator<Item = OsString>,
+    usage: &str,
+) -> Result<(PathBuf, String), Failure> {
+    let bad = || Failure::blocked(usage);
+    let mut root = None;
+    let mut identity = None;
+    while let Some(option) = args.next() {
+        let value = args.next().ok_or_else(bad)?;
+        match option.to_str() {
+            Some("--root") if root.is_none() => root = Some(PathBuf::from(value)),
+            Some("--identity") if identity.is_none() => {
+                identity = Some(value.into_string().map_err(|_| bad())?)
+            }
+            _ => return Err(bad()),
+        }
+    }
+    let identity = identity.ok_or_else(bad)?;
+    Ok((resolve_root(&root.ok_or_else(bad)?, &identity)?, identity))
+}
+
 pub fn is_relative_repo_path(path: &Path) -> bool {
     !path.as_os_str().is_empty()
         && path

@@ -609,3 +609,153 @@ fn revise_extends_the_proposal_and_pushes_without_force() {
     );
     repo.git(&["push", "origin", transfer]);
 }
+
+#[test]
+fn sync_accepts_merged_copies_and_preserves_a_divergent_checkout() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let repo = Repo::new();
+    let remote = Repo::new();
+    let bare = remote.0.join("origin.git");
+    let bin = remote.0.join("bin");
+    fs::create_dir(&bin).unwrap();
+    let shim = bin.join("git");
+    fs::write(
+        &shim,
+        "#!/bin/sh\ncase \"$1\" in\n  fetch|ls-remote) exec \"$APK2_REAL_GIT\" -c \"url.$APK2_TEST_REMOTE.insteadOf=https://github.com/example/pilot.git\" \"$@\" ;;\nesac\nexec \"$APK2_REAL_GIT\" \"$@\"\n",
+    )
+    .unwrap();
+    fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+    let real_git = Command::new("sh")
+        .args(["-c", "command -v git"])
+        .output()
+        .unwrap();
+    assert!(real_git.status.success());
+    let path = std::env::join_paths(
+        std::iter::once(bin).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
+    )
+    .unwrap();
+    let sync = || {
+        Command::new(env!("CARGO_BIN_EXE_apk2"))
+            .current_dir(&repo.0)
+            .args(["sync", "--root"])
+            .arg(&repo.0)
+            .args(["--identity", "github.com/example/pilot"])
+            .env("PATH", &path)
+            .env(
+                "APK2_REAL_GIT",
+                String::from_utf8_lossy(&real_git.stdout).trim(),
+            )
+            .env("APK2_TEST_REMOTE", &bare)
+            .output()
+            .unwrap()
+    };
+
+    let (header, hook) = POLICY.split_once("[hook]").unwrap();
+    repo.policy(&format!(
+        "{header}accepted_ref = 'refs/remotes/origin/main'\n[hook]{hook}{CHECK}"
+    ));
+    fs::write(repo.0.join(".gitignore"), "private-cache\n").unwrap();
+    repo.commit();
+    let before = repo.git(&["rev-parse", "HEAD"]);
+    remote.git(&["init", "--bare", bare.to_str().unwrap()]);
+    repo.git(&["push", bare.to_str().unwrap(), "main:main"]);
+    remote.git(&["fetch", bare.to_str().unwrap(), "main"]);
+    remote.git(&["checkout", "--detach", "FETCH_HEAD"]);
+    fs::write(remote.0.join("input"), "accepted edit\n").unwrap();
+    fs::write(remote.0.join("new"), "accepted copy\n").unwrap();
+    remote.git(&["add", "--", "input", "new"]);
+    remote.git(&["commit", "-m", "Accepted changes"]);
+    let after = remote.git(&["rev-parse", "HEAD"]);
+    remote.git(&["push", bare.to_str().unwrap(), "HEAD:main"]);
+    repo.git(&["fetch", bare.to_str().unwrap(), "main"]);
+    repo.git(&["update-ref", "refs/remotes/origin/main", &before]);
+    repo.git(&["update-ref", "refs/apk2/proposals/merged", &after]);
+    let other = repo.git(&[
+        "commit-tree",
+        "HEAD^{tree}",
+        "-p",
+        &before,
+        "-m",
+        "Unmerged",
+    ]);
+    repo.git(&["update-ref", "refs/apk2/proposals/unmerged", &other]);
+    fs::write(repo.0.join("input"), "accepted edit\n").unwrap();
+    fs::write(repo.0.join("private-cache"), "keep ignored bytes\n").unwrap();
+    fs::write(repo.0.join("new"), "local bytes\n").unwrap();
+
+    let snapshot = || {
+        (
+            repo.git(&["for-each-ref", "--format=%(refname) %(objectname)"]),
+            repo.git(&["symbolic-ref", "HEAD"]),
+            fs::read(repo.0.join(".git/index")).unwrap(),
+            fs::read(repo.0.join(".git/FETCH_HEAD")).unwrap(),
+            ["input", "new", "private-cache"].map(|file| fs::read(repo.0.join(file)).unwrap()),
+        )
+    };
+    let original = snapshot();
+    let blocked = report(sync(), 3, "BLOCKED");
+    assert!(blocked["reason"].as_str().unwrap().contains("new"));
+    assert_eq!(snapshot(), original);
+
+    fs::write(repo.0.join("new"), "accepted copy\n").unwrap();
+    repo.git(&["update-index", "--assume-unchanged", "input"]);
+    let original = snapshot();
+    let blocked = report(sync(), 3, "BLOCKED");
+    assert!(blocked["reason"].as_str().unwrap().contains("input"));
+    assert_eq!(snapshot(), original);
+    repo.git(&["update-index", "--no-assume-unchanged", "input"]);
+
+    repo.git(&["checkout", "-b", "other"]);
+    let original = snapshot();
+    let blocked = report(sync(), 3, "BLOCKED");
+    assert!(blocked["reason"]
+        .as_str()
+        .unwrap()
+        .contains("HEAD must point"));
+    assert_eq!(snapshot(), original);
+
+    repo.git(&["checkout", "main"]);
+    repo.git(&["update-ref", "refs/heads/main", &other]);
+    let original = snapshot();
+    let blocked = report(sync(), 3, "BLOCKED");
+    assert!(blocked["reason"]
+        .as_str()
+        .unwrap()
+        .contains("not an ancestor"));
+    assert_eq!(snapshot(), original);
+    repo.git(&["update-ref", "refs/heads/main", &before]);
+
+    fs::write(repo.0.join("new"), "accepted copy\n").unwrap();
+    let pass = report(sync(), 0, "PASS");
+    assert_eq!(pass["before"], before);
+    assert_eq!(pass["after"], after);
+    assert_eq!(
+        pass["deleted"],
+        serde_json::json!(["refs/apk2/proposals/merged"])
+    );
+    assert_eq!(
+        pass["unmerged"],
+        serde_json::json!(["refs/apk2/proposals/unmerged"])
+    );
+    assert_eq!(
+        repo.git(&["rev-parse", "HEAD", "refs/remotes/origin/main"]),
+        format!("{after}\n{after}")
+    );
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+    assert_eq!(
+        repo.git(&[
+            "for-each-ref",
+            "--format=%(objectname)",
+            "refs/apk2/proposals/"
+        ]),
+        other
+    );
+    assert_eq!(
+        fs::read(repo.0.join("private-cache")).unwrap(),
+        b"keep ignored bytes\n"
+    );
+    let pass = report(sync(), 0, "PASS");
+    assert_eq!(pass["before"], after);
+    assert_eq!(pass["deleted"], serde_json::json!([]));
+}
