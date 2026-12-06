@@ -1,5 +1,6 @@
 mod blob_batch;
 mod gate;
+mod policy;
 mod proposal;
 mod repository;
 mod scratch;

@@ -136,6 +136,32 @@ impl<'a> Git<'a> {
         object_id(&output)
     }
 
+    pub fn blob_at(&self, commit: &str, path: &str) -> io::Result<Option<(String, Vec<u8>)>> {
+        let output = self.output(
+            self.command().args([
+                "--literal-pathspecs",
+                "ls-tree",
+                "-z",
+                "--full-tree",
+                commit,
+                "--",
+                path,
+            ]),
+            "ls-tree",
+        )?;
+        if output.is_empty() {
+            return Ok(None);
+        }
+        let (entry, _) = split_entry(&output, b'\t')?;
+        let id = entry
+            .strip_prefix(b"100644 blob ")
+            .or_else(|| entry.strip_prefix(b"100755 blob "))
+            .ok_or_else(|| io::Error::other("expected a regular policy blob"))?;
+        let id = object_id(id)?;
+        let bytes = self.output(self.command().args(["cat-file", "blob", &id]), "cat-file")?;
+        Ok(Some((id, bytes)))
+    }
+
     pub fn note_at(&self, commit: &str, path: &Path) -> io::Result<Option<String>> {
         let entry = self.output(
             self.command()
