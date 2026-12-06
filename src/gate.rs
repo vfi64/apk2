@@ -1,8 +1,9 @@
-use std::ffi::OsString;
+use std::ffi::{OsStr, OsString};
 use std::io;
 use std::path::{Component, Path, PathBuf};
 use std::process::{Command, Stdio};
 
+use crate::policy;
 use crate::repository::{github_identity, is_object_id, Git};
 use crate::scratch::Scratch;
 
@@ -11,7 +12,8 @@ pub struct Request {
     pub identity: String,
     pub base: String,
     pub paths: Vec<PathBuf>,
-    pub checker: PathBuf,
+    pub checker: Option<PathBuf>,
+    pub checks: Vec<String>,
     pub checker_args: Vec<OsString>,
 }
 
@@ -31,6 +33,14 @@ pub struct Report {
     pub state: State,
     pub base: Option<String>,
     pub tree: Option<String>,
+    pub policy: Option<String>,
+    pub checks: Vec<CheckResult>,
+}
+
+#[derive(serde::Serialize)]
+pub struct CheckResult {
+    name: String,
+    exit: Option<i32>,
 }
 
 pub struct Failure {
@@ -126,6 +136,27 @@ pub fn resolve(request: &Request) -> Result<Workspace, Failure> {
 
 pub fn check(workspace: &Workspace, request: &Request) -> Result<Report, Failure> {
     let git = workspace.git();
+    let loaded = if request.checker.is_none() {
+        Some(policy::required(policy::load(
+            &git,
+            &workspace.base,
+            &request.identity,
+        )?)?)
+    } else {
+        None
+    };
+    if let Some(loaded) = &loaded {
+        if loaded.checks.is_empty() {
+            return Err(Failure::blocked(
+                ".apk2/policy.toml:1: checks: no checks configured",
+            ));
+        }
+        for name in &request.checks {
+            if !loaded.checks.iter().any(|(check, _)| check == name) {
+                return Err(Failure::blocked(format!("unknown check: {name}")));
+            }
+        }
+    }
     let scratch = Scratch::new(&workspace.root)?;
     let before = git.checkout_snapshot(scratch.path())?;
     let index = scratch.path().join("index");
@@ -136,26 +167,42 @@ pub fn check(workspace: &Workspace, request: &Request) -> Result<Report, Failure
     std::fs::create_dir(&environment)?;
     git.materialize(&tree, &checkout)?;
 
-    let status = Command::new(&request.checker)
-        .args(&request.checker_args)
-        .current_dir(&checkout)
-        .env_clear()
-        .env(
-            "PATH",
-            std::env::var_os("PATH").unwrap_or_else(|| "/usr/bin:/bin".into()),
+    let mut results = Vec::new();
+    let state = if let Some(checker) = &request.checker {
+        run_checker(
+            checker.as_os_str(),
+            &request.checker_args,
+            &checkout,
+            &environment,
         )
-        .env("HOME", &environment)
-        .env("TMPDIR", &environment)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::inherit())
-        .status();
+        .0
+    } else {
+        let mut state = State::Pass;
+        let policy = loaded.as_ref().expect("policy mode validated above");
+        for (name, argv) in &policy.checks {
+            if request.checks.is_empty() || request.checks.contains(name) {
+                let (outcome, exit) =
+                    run_checker(OsStr::new(&argv[0]), &argv[1..], &checkout, &environment);
+                results.push(CheckResult {
+                    name: name.clone(),
+                    exit,
+                });
+                state = outcome;
+                if !matches!(state, State::Pass) {
+                    break;
+                }
+            }
+        }
+        state
+    };
 
     let after = git.checkout_snapshot(scratch.path());
     let mut report = Report {
         state: State::Error,
         base: Some(workspace.base.clone()),
         tree: Some(tree),
+        policy: loaded.map(|value| value.blob),
+        checks: results,
     };
     let after = match after {
         Ok(after) => after,
@@ -177,19 +224,46 @@ pub fn check(workspace: &Workspace, request: &Request) -> Result<Report, Failure
         return Ok(report);
     }
 
-    report.state = match status {
-        Ok(status) => match status.code() {
-            Some(0) => State::Pass,
-            Some(1) => State::Rejected,
-            _ => {
-                eprintln!("apk2: checker terminated with {status}");
-                State::Error
-            }
-        },
+    report.state = state;
+    Ok(report)
+}
+
+fn run_checker(
+    program: &OsStr,
+    args: &[impl AsRef<OsStr>],
+    checkout: &Path,
+    environment: &Path,
+) -> (State, Option<i32>) {
+    let status = Command::new(program)
+        .args(args)
+        .current_dir(checkout)
+        .env_clear()
+        .env(
+            "PATH",
+            std::env::var_os("PATH").unwrap_or_else(|| "/usr/bin:/bin".into()),
+        )
+        .env("HOME", environment)
+        .env("TMPDIR", environment)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::inherit())
+        .status();
+    match status {
+        Ok(status) => {
+            let code = status.code();
+            let state = match code {
+                Some(0) => State::Pass,
+                Some(1) => State::Rejected,
+                _ => {
+                    eprintln!("apk2: checker terminated with {status}");
+                    State::Error
+                }
+            };
+            (state, code)
+        }
         Err(error) => {
             eprintln!("apk2: could not start checker: {error}");
-            State::Error
+            (State::Error, None)
         }
-    };
-    Ok(report)
+    }
 }

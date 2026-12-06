@@ -13,7 +13,7 @@ use std::process::ExitCode;
 use gate::{Failure, Report, Request, State};
 
 const USAGE: &str =
-    "usage: apk2 gate --root ROOT --identity github.com/OWNER/REPO --base COMMIT --path PATH [--path PATH ...] -- /absolute/checker [ARG ...]\n       apk2 propose --root ROOT --identity github.com/OWNER/REPO --base COMMIT --source-ref REF --proposal NAME --message TEXT --path PATH [--path PATH ...] -- /absolute/checker [ARG ...]";
+    "usage: apk2 gate --root ROOT --identity github.com/OWNER/REPO --base COMMIT --path PATH [--path PATH ...] [--check NAME ...] [-- /absolute/checker [ARG ...]]\n       apk2 propose --root ROOT --identity github.com/OWNER/REPO --base COMMIT --source-ref REF --proposal NAME --message TEXT --path PATH [--path PATH ...] [--check NAME ...] [-- /absolute/checker [ARG ...]]";
 
 const TASK_USAGE: &str = "usage: apk2 task check|view --root ROOT --identity github.com/OWNER/REPO --note PATH [--accepted-at REF]\n       apk2 task decide --root ROOT --identity github.com/OWNER/REPO --note PATH --decision TEXT --reason TEXT --by NAME --evidence TEXT [--next TEXT]";
 
@@ -30,9 +30,11 @@ fn request(
     let mut name = None;
     let mut message = None;
     let mut paths = Vec::new();
-    loop {
-        let option = args.next().ok_or_else(invalid)?;
+    let mut checks = Vec::new();
+    let mut checker = None;
+    while let Some(option) = args.next() {
         if option == "--" {
+            checker = Some(PathBuf::from(args.next().ok_or_else(invalid)?));
             break;
         }
         let value = args.next().ok_or_else(invalid)?;
@@ -53,12 +55,16 @@ fn request(
             Some("--message") if is_proposal && message.is_none() => {
                 message = Some(value.into_string().map_err(|_| invalid())?)
             }
+            Some("--check") => checks.push(value.into_string().map_err(|_| invalid())?),
             Some("--path") => paths.push(PathBuf::from(value)),
             _ => return Err(invalid()),
         }
     }
-    let checker = PathBuf::from(args.next().ok_or_else(invalid)?);
-    if paths.is_empty() || !checker.is_absolute() {
+    if paths.is_empty()
+        || checker
+            .as_ref()
+            .is_some_and(|path| !path.is_absolute() || !checks.is_empty())
+    {
         return Err(invalid());
     }
 
@@ -68,6 +74,7 @@ fn request(
         base: base.ok_or_else(invalid)?,
         paths,
         checker,
+        checks,
         checker_args: args.collect(),
     };
     let proposal = if is_proposal {
@@ -106,6 +113,8 @@ fn main() -> ExitCode {
                     state: failure.state,
                     base: None,
                     tree: None,
+                    policy: None,
+                    checks: Vec::new(),
                 },
                 None,
             )
@@ -118,17 +127,12 @@ fn main() -> ExitCode {
         State::Error => ("ERROR", 2),
         State::Blocked => ("BLOCKED", 3),
     };
-    // Values emitted as strings are validated object IDs or fixed state names.
-    let json_value =
-        |value: Option<&str>| value.map_or("null".to_owned(), |text| format!("\"{text}\""));
-    let base = json_value(report.base.as_deref());
-    let tree = json_value(report.tree.as_deref());
+    let mut json = serde_json::json!({"state": name, "base": report.base, "tree": report.tree,
+        "policy": report.policy, "checks": report.checks});
     if is_proposal {
-        let commit = json_value(receipt.as_ref().map(|receipt| receipt.commit.as_str()));
-        let outcome = json_value(receipt.as_ref().map(|receipt| receipt.outcome));
-        println!("{{\"state\":\"{name}\",\"base\":{base},\"tree\":{tree},\"commit\":{commit},\"outcome\":{outcome}}}");
-    } else {
-        println!("{{\"state\":\"{name}\",\"base\":{base},\"tree\":{tree}}}");
+        json["commit"] = serde_json::json!(receipt.as_ref().map(|value| &value.commit));
+        json["outcome"] = serde_json::json!(receipt.as_ref().map(|value| value.outcome));
     }
+    println!("{json}");
     ExitCode::from(code)
 }
