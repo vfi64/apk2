@@ -55,6 +55,13 @@ class PackagedInstallFlow(unittest.TestCase):
 
             options = ("--root", first, "--identity", IDENTITY)
             result(first, ["init", *options])
+            config = json.loads((first / ".claude/settings.json").read_text(encoding="utf-8"))
+            hook_command = config["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+            empty_path = root / "empty-path"
+            empty_path.mkdir()
+            missing = subprocess.run(["/bin/sh", "-c", hook_command], cwd=first,
+                                     env={**os.environ, "PATH": str(empty_path)}, capture_output=True, text=True)
+            self.assertEqual(missing.returncode, 2, missing.stderr)
             policy = first / ".apk2/policy.toml"
             with policy.open("a", encoding="utf-8") as handle:
                 handle.write('\n[checks.unit]\nrun = ["sh", "check.sh"]\n')

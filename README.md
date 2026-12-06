@@ -124,6 +124,8 @@ and the committed `HEAD` policy. A blocked Bash command exits 2 and its stderr
 reaches Claude. Other tools proceed. The standard transfer is a single push
 from a proposal ref to its namespace on `origin`, with force options excluded.
 If Claude settings already exist, an owner can add the hook explicitly.
+`apk2` must be on the Claude session's `PATH`, or the hook blocks every Bash
+command.
 
 The hook catches accidental direct commands. Scripts, aliases and subprocesses
 can run outside its check. GitHub enforces repository permissions.

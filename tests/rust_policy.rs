@@ -338,6 +338,28 @@ fn init_creates_only_missing_files_and_keeps_mtimes_on_retry() {
     assert_eq!(snapshot(), before);
     repo.commit();
     report(repo.apk2(&["task", "check"], &[]), 0, "PASS");
+
+    let fresh = Repo::new();
+    report(
+        fresh.apk2(
+            &[
+                "init",
+                "--root",
+                fresh.0.to_str().unwrap(),
+                "--identity",
+                "github.com/example/pilot",
+            ],
+            &[],
+        ),
+        0,
+        "PASS",
+    );
+    let settings: Value =
+        serde_json::from_slice(&fs::read(fresh.0.join(".claude/settings.json")).unwrap()).unwrap();
+    assert_eq!(
+        settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"],
+        "apk2 hook claude || exit 2"
+    );
 }
 
 #[test]
