@@ -19,8 +19,9 @@ pub struct Request {
 }
 
 pub struct Workspace {
-    root: PathBuf,
+    pub root: PathBuf,
     pub base: String,
+    pub policy: Option<policy::Loaded>,
 }
 
 pub enum State {
@@ -133,19 +134,20 @@ pub fn resolve(request: &Request) -> Result<Workspace, Failure> {
         ));
     }
 
-    Ok(Workspace { root, base })
+    let policy = policy::load(&git, &base, &request.identity)?;
+    Ok(Workspace { root, base, policy })
 }
 
 pub fn check(workspace: &Workspace, request: &Request) -> Result<Report, Failure> {
     let git = workspace.git();
-    let mut loaded = policy::load(&git, &workspace.base, &request.identity)?;
+    let loaded = workspace.policy.as_ref();
     if request.checker.is_some() && loaded.is_some() {
         return Err(Failure::blocked(
             "policy present: omit `-- checker` to run the committed checks",
         ));
     }
     if request.checker.is_none() {
-        let required = policy::required(loaded.take())?;
+        let required = loaded.ok_or_else(policy::missing)?;
         if required.checks.is_empty() {
             return Err(Failure::blocked(
                 ".apk2/policy.toml:1: checks: no checks configured",
@@ -156,7 +158,6 @@ pub fn check(workspace: &Workspace, request: &Request) -> Result<Report, Failure
                 return Err(Failure::blocked(format!("unknown check: {name}")));
             }
         }
-        loaded = Some(required);
     }
     let protected = loaded
         .as_ref()
@@ -200,7 +201,7 @@ pub fn check(workspace: &Workspace, request: &Request) -> Result<Report, Failure
         .0
     } else {
         let mut state = State::Pass;
-        let policy = loaded.as_ref().expect("policy mode validated above");
+        let policy = loaded.expect("policy mode validated above");
         for (name, argv) in &policy.checks {
             if request.checks.is_empty() || request.checks.contains(name) {
                 let (outcome, exit) =
@@ -225,7 +226,7 @@ pub fn check(workspace: &Workspace, request: &Request) -> Result<Report, Failure
         tree: Some(tree),
         policy: loaded
             .filter(|_| request.checker.is_none())
-            .map(|value| value.blob),
+            .map(|value| value.blob.clone()),
         protected_change: request.protected_change,
         checks: results,
     };

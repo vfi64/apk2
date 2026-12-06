@@ -1,5 +1,6 @@
 use crate::gate::{self, Failure, Report, State};
 use crate::repository::Git;
+use crate::task_note;
 
 pub struct Request {
     pub source: String,
@@ -13,9 +14,9 @@ pub struct Receipt {
 }
 
 pub fn run(
-    gate_request: gate::Request,
+    mut gate_request: gate::Request,
     request: Request,
-) -> Result<(Report, Option<Receipt>), Failure> {
+) -> Result<(Report, Option<Receipt>, bool), Failure> {
     let workspace = gate::resolve(&gate_request)?;
     let git = workspace.git();
     let target = proposal_ref(&git, &request)?;
@@ -30,20 +31,38 @@ pub fn run(
         return Err(Failure::blocked("proposal ref is symbolic"));
     }
 
+    let note = match &workspace.policy {
+        Some(policy) => {
+            task_note::changed_note(&workspace.root, &git, &workspace.base, &policy.policy)?
+        }
+        None => None,
+    };
+    if let Some((path, _)) = &note {
+        if !gate_request.paths.contains(path) {
+            gate_request.paths.push(path.clone());
+        }
+    }
     let mut report = gate::check(&workspace, &gate_request)?;
     if !matches!(report.state, State::Pass) {
-        return Ok((report, None));
+        return Ok((report, None, note.is_some()));
     }
     let tree = report
         .tree
         .as_deref()
         .expect("the gate returns a tree on PASS");
+    if let Some((path, expected)) = &note {
+        if git.note_at(tree, path)?.as_deref() != Some(expected) {
+            return Err(Failure::blocked(
+                "task note changed while preparing the proposal",
+            ));
+        }
+    }
     match publish(&git, &request, &workspace.base, tree, &target) {
-        Ok(receipt) => Ok((report, Some(receipt))),
+        Ok(receipt) => Ok((report, Some(receipt), note.is_some())),
         Err(error) => {
             eprintln!("apk2: {}", error.message);
             report.state = error.state;
-            Ok((report, None))
+            Ok((report, None, note.is_some()))
         }
     }
 }

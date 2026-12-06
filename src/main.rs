@@ -138,12 +138,12 @@ fn main() -> ExitCode {
     let result = if is_proposal || command.as_ref().is_some_and(|value| value == "gate") {
         request(args, is_proposal).and_then(|(request, proposal)| match proposal {
             Some(proposal) => proposal::run(request, proposal),
-            None => gate::run(request).map(|report| (report, None)),
+            None => gate::run(request).map(|report| (report, None, false)),
         })
     } else {
         Err(Failure::blocked(USAGE))
     };
-    let (report, receipt) = match result {
+    let (report, receipt, note_included) = match result {
         Ok(result) => result,
         Err(failure) => {
             eprintln!("apk2: {}", failure.message);
@@ -157,6 +157,7 @@ fn main() -> ExitCode {
                     protected_change: false,
                 },
                 None,
+                false,
             )
         }
     };
@@ -170,6 +171,7 @@ fn main() -> ExitCode {
     let mut json = serde_json::json!({"state": name, "base": report.base, "tree": report.tree,
         "policy": report.policy, "checks": report.checks});
     if is_proposal {
+        json["note_included"] = serde_json::json!(note_included);
         json["commit"] = serde_json::json!(receipt.as_ref().map(|value| &value.commit));
         json["outcome"] = serde_json::json!(receipt.as_ref().map(|value| value.outcome));
     }

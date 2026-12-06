@@ -479,3 +479,77 @@ fn a_manual_checker_cannot_replace_committed_checks() {
         .is_empty());
     report(repo.gate(&["--path", "input"]), 1, "REJECTED");
 }
+
+fn propose(repo: &Repo, name: &str, message: &str, more: &[&str]) -> Output {
+    repo.apk2(
+        &[
+            "propose",
+            "--root",
+            repo.0.to_str().unwrap(),
+            "--identity",
+            "github.com/example/pilot",
+            "--base",
+            &repo.git(&["rev-parse", "HEAD"]),
+            "--source-ref",
+            "refs/heads/main",
+            "--proposal",
+            name,
+            "--message",
+            message,
+            "--path",
+            "input",
+        ],
+        more,
+    )
+}
+
+#[test]
+fn propose_carries_valid_changed_notes_and_rejects_invalid_notes() {
+    let repo = Repo::new();
+    let note = "## Goal and acceptance\n- Check passes\n## Decisions\n| Decision | Reason | Decided by | Evidence |\n| --- | --- | --- | --- |\n| none so far | none so far | none so far | none so far |\n## Scope of approval\nAllowed:\n- Test\nNot allowed:\n- Merge\n## Next step\n- Ask\n";
+    repo.git(&["config", "user.name", "Fixture"]);
+    repo.git(&["config", "user.email", "fixture@example.invalid"]);
+    repo.policy(&format!(
+        "note='TASK.md'\naccepted_ref='refs/heads/main'\n{POLICY}{CHECK}"
+    ));
+    fs::write(repo.0.join("TASK.md"), note).unwrap();
+    repo.commit();
+    fs::write(repo.0.join("input"), "updated\n").unwrap();
+    let value = report(propose(&repo, "unchanged", "Edit", &[]), 0, "PASS");
+    assert_eq!(value["note_included"], false);
+    assert_eq!(
+        repo.git(&["show", "refs/apk2/proposals/unchanged:TASK.md"]),
+        note.trim()
+    );
+
+    report(
+        repo.apk2(
+            &["task", "decide"],
+            &[
+                "--decision",
+                "Go",
+                "--reason",
+                "Ready",
+                "--by",
+                "Owner",
+                "--evidence",
+                "Review",
+            ],
+        ),
+        0,
+        "PASS",
+    );
+    let value = report(propose(&repo, "changed", "Edit", &[]), 0, "PASS");
+    assert_eq!(value["note_included"], true);
+    assert!(repo
+        .git(&["show", "refs/apk2/proposals/changed:TASK.md"])
+        .contains("| Go | Ready | Owner | Review |"));
+
+    fs::write(repo.0.join("TASK.md"), "## Incomplete\n").unwrap();
+    let output = propose(&repo, "invalid", "Edit", &[]);
+    assert!(String::from_utf8_lossy(&output.stderr).contains("missing heading"));
+    report(output, 3, "BLOCKED");
+    assert!(repo
+        .git(&["for-each-ref", "refs/apk2/proposals/invalid"])
+        .is_empty());
+}
