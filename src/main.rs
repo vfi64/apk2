@@ -6,6 +6,7 @@ mod policy;
 mod proposal;
 mod repository;
 mod scratch;
+mod sync;
 mod task_note;
 
 use std::ffi::OsString;
@@ -22,12 +23,15 @@ const COMMANDS: &[&str] = &[
     "task decide",
     "init",
     "hook claude",
+    "sync",
 ];
 
 const USAGE: &str =
-    "usage: apk2 gate --root ROOT --identity github.com/OWNER/REPO --base COMMIT --path PATH [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]\n       apk2 propose --root ROOT --identity github.com/OWNER/REPO --base COMMIT --source-ref REF --proposal NAME --message TEXT --path PATH [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]";
+    "usage: apk2 gate --root ROOT --identity github.com/OWNER/REPO --base COMMIT --path PATH [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]\n       apk2 propose --root ROOT --identity github.com/OWNER/REPO --base COMMIT --source-ref REF --proposal NAME --message TEXT --path PATH [--revise] [--path PATH ...] [--check NAME ...] [--protected-change] [-- /absolute/checker [ARG ...]]";
 
 const INIT_USAGE: &str = "usage: apk2 init --root ROOT --identity github.com/OWNER/REPO";
+
+const SYNC_USAGE: &str = "usage: apk2 sync --root ROOT --identity github.com/OWNER/REPO";
 
 const HOOK_USAGE: &str = "usage: apk2 hook claude";
 
@@ -49,6 +53,7 @@ fn request(
     let mut checks = Vec::new();
     let mut checker = None;
     let mut protected_change = false;
+    let mut revise = false;
     while let Some(option) = args.next() {
         if option == "--" {
             checker = Some(PathBuf::from(args.next().ok_or_else(invalid)?));
@@ -56,6 +61,10 @@ fn request(
         }
         if option == "--protected-change" && !protected_change {
             protected_change = true;
+            continue;
+        }
+        if option == "--revise" && is_proposal && !revise {
+            revise = true;
             continue;
         }
         let value = args.next().ok_or_else(invalid)?;
@@ -103,6 +112,7 @@ fn request(
         Some(proposal::Request {
             source: source.ok_or_else(invalid)?,
             name: name.ok_or_else(invalid)?,
+            revise,
             message: message.ok_or_else(invalid)?,
         })
     } else {
@@ -116,7 +126,7 @@ fn main() -> ExitCode {
     let command = args.next();
     if command.as_ref().is_some_and(|command| command == "--help") {
         println!(
-            "apk2 commands: {}\n{USAGE}\n{TASK_USAGE}\n{INIT_USAGE}\n{HOOK_USAGE}",
+            "apk2 commands: {}\n{USAGE}\n{TASK_USAGE}\n{INIT_USAGE}\n{HOOK_USAGE}\n{SYNC_USAGE}",
             COMMANDS.join(", ")
         );
         return ExitCode::SUCCESS;
@@ -134,16 +144,19 @@ fn main() -> ExitCode {
         eprintln!("{HOOK_USAGE}");
         return ExitCode::from(2);
     }
+    if command.as_ref().is_some_and(|command| command == "sync") {
+        return sync::command(args, SYNC_USAGE);
+    }
     let is_proposal = command.as_ref().is_some_and(|value| value == "propose");
     let result = if is_proposal || command.as_ref().is_some_and(|value| value == "gate") {
         request(args, is_proposal).and_then(|(request, proposal)| match proposal {
             Some(proposal) => proposal::run(request, proposal),
-            None => gate::run(request).map(|report| (report, None)),
+            None => gate::run(request).map(|report| (report, None, false)),
         })
     } else {
         Err(Failure::blocked(USAGE))
     };
-    let (report, receipt) = match result {
+    let (report, receipt, note_included) = match result {
         Ok(result) => result,
         Err(failure) => {
             eprintln!("apk2: {}", failure.message);
@@ -157,6 +170,7 @@ fn main() -> ExitCode {
                     protected_change: false,
                 },
                 None,
+                false,
             )
         }
     };
@@ -170,6 +184,7 @@ fn main() -> ExitCode {
     let mut json = serde_json::json!({"state": name, "base": report.base, "tree": report.tree,
         "policy": report.policy, "checks": report.checks});
     if is_proposal {
+        json["note_included"] = serde_json::json!(note_included);
         json["commit"] = serde_json::json!(receipt.as_ref().map(|value| &value.commit));
         json["outcome"] = serde_json::json!(receipt.as_ref().map(|value| value.outcome));
     }

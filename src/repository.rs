@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::{OsStr, OsString};
 use std::fs::{self, OpenOptions};
-use std::io::{self, Write};
+use std::io::{self, BufRead, BufReader, Write};
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Component, Path, PathBuf};
@@ -146,13 +146,11 @@ impl<'a> Git<'a> {
     }
 
     pub fn origin_default_ref(&self) -> io::Result<Option<String>> {
-        let target = self.optional_head(&["symbolic-ref", "-q", "refs/remotes/origin/HEAD"])?;
-        let target = String::from_utf8(target).map_err(io::Error::other)?;
-        let target = target.trim_end_matches('\n');
-        Ok(
-            (target.starts_with("refs/remotes/origin/") && self.commit(target).is_ok())
-                .then(|| target.to_owned()),
-        )
+        Ok(self
+            .symbolic_target("refs/remotes/origin/HEAD")?
+            .filter(|target| {
+                target.starts_with("refs/remotes/origin/") && self.commit(target).is_ok()
+            }))
     }
 
     pub fn commit(&self, base: &str) -> io::Result<String> {
@@ -237,11 +235,9 @@ impl<'a> Git<'a> {
     }
 
     pub fn is_symbolic_ref(&self, name: &str) -> io::Result<bool> {
-        let output = self.command().args(["symbolic-ref", "-q", name]).output()?;
-        if output.status.code() == Some(1) {
-            return Ok(false);
-        }
-        Self::checked_output(output, "symbolic-ref").map(|_| true)
+        Ok(!self
+            .optional_head(&["symbolic-ref", "-q", name])?
+            .is_empty())
     }
 
     pub fn read_ref(&self, name: &str) -> io::Result<Option<String>> {
@@ -260,6 +256,269 @@ impl<'a> Git<'a> {
             }
         }
         Ok(None)
+    }
+
+    pub fn symbolic_target(&self, name: &str) -> io::Result<Option<String>> {
+        let output = self.optional_head(&["symbolic-ref", "-q", name])?;
+        let target = String::from_utf8(output).map_err(io::Error::other)?;
+        Ok((!target.is_empty()).then(|| target.trim_end_matches('\n').to_owned()))
+    }
+
+    pub fn fetch_branch(&self, branch: &str) -> io::Result<String> {
+        // Network operations need the user's credential helpers. Reject global URL rewrites.
+        let network = || {
+            let mut command = self.command();
+            command.env_remove("GIT_CONFIG_GLOBAL");
+            command
+        };
+        let url = self.output(
+            network().args(["remote", "get-url", "origin"]),
+            "remote get-url",
+        )?;
+        if url.strip_suffix(b"\n").unwrap_or(&url) != self.origin()?.as_bytes() {
+            return Err(io::Error::other(
+                "origin URL changes under the network Git configuration",
+            ));
+        }
+        let head = || {
+            let raw = self.output(
+                network().args(["ls-remote", "--exit-code", "--refs", "origin", branch]),
+                "ls-remote",
+            )?;
+            let (oid, name) = split_entry(&raw, b'\t')?;
+            if name.strip_suffix(b"\n") != Some(branch.as_bytes()) {
+                return Err(io::Error::other("unexpected remote ref"));
+            }
+            object_id(oid)
+        };
+        let before = head()?;
+        // Download objects without publishing FETCH_HEAD or changing a remote-tracking ref.
+        self.output(
+            network().args([
+                "fetch",
+                "--no-tags",
+                "--no-prune",
+                "--no-prune-tags",
+                "--no-write-fetch-head",
+                "--no-auto-maintenance",
+                "--no-recurse-submodules",
+                "--refmap=",
+                "origin",
+                branch,
+            ]),
+            "fetch",
+        )?;
+        if before != head()? || self.commit(&before)? != before {
+            return Err(io::Error::other("accepted branch changed during fetch"));
+        }
+        Ok(before)
+    }
+
+    pub fn is_ancestor(&self, before: &str, after: &str) -> io::Result<bool> {
+        let output = self
+            .command()
+            .args(["merge-base", "--is-ancestor", before, after])
+            .output()?;
+        if output.status.code() == Some(1) {
+            return Ok(false);
+        }
+        Self::checked_output(output, "merge-base").map(|_| true)
+    }
+
+    fn checkout_status(&self, options: &[&str]) -> io::Result<Vec<u8>> {
+        self.output(
+            self.command()
+                .args([
+                    "--no-optional-locks",
+                    "-c",
+                    "core.fsmonitor=false",
+                    "status",
+                    "--porcelain=v1",
+                    "-z",
+                    "--untracked-files=all",
+                ])
+                .args(options),
+            "status",
+        )
+    }
+
+    pub fn sync_conflicts(&self, before: &str, after: &str) -> io::Result<Vec<String>> {
+        let expected = self.output(
+            self.command()
+                .args(["ls-tree", "-rz", "--full-tree", after]),
+            "ls-tree",
+        )?;
+        let entries = nul_entries(&expected)
+            .map(|entry| split_entry(entry, b'\t').map(|(data, path)| (path, data)))
+            .collect::<io::Result<BTreeMap<_, _>>>()?;
+        let status = self.checkout_status(&["--no-renames"])?;
+        let mut conflicts = BTreeSet::new();
+        let index = self.output(self.command().args(["ls-files", "-v", "-z"]), "ls-files")?;
+        for entry in nul_entries(&index) {
+            let (flag, name) = split_entry(entry, b' ')?;
+            if flag == b"S" || flag.first().is_some_and(u8::is_ascii_lowercase) {
+                conflicts.insert(Path::new(OsStr::from_bytes(name)));
+            }
+        }
+        for entry in nul_entries(&status) {
+            let [index, _, b' ', name @ ..] = entry else {
+                return Err(io::Error::other("invalid Git status entry"));
+            };
+            let path = Path::new(OsStr::from_bytes(name));
+            let expected = entries.get(name).copied();
+            let current = fs::symlink_metadata(self.directory.join(path));
+            let same = match current {
+                Ok(metadata) if metadata.is_file() => match expected {
+                    Some(expected) => {
+                        let executable = metadata.mode() & 0o100 != 0;
+                        let prefix: &[u8] = if executable {
+                            b"100755 blob "
+                        } else {
+                            b"100644 blob "
+                        };
+                        match expected.strip_prefix(prefix) {
+                            Some(id) => self.hash_worktree_files(&[name])?[0].as_bytes() == id,
+                            None => false,
+                        }
+                    }
+                    None => false,
+                },
+                Err(error)
+                    if matches!(
+                        error.kind(),
+                        io::ErrorKind::NotFound | io::ErrorKind::NotADirectory
+                    ) =>
+                {
+                    expected.is_none()
+                }
+                Ok(_) => false,
+                Err(error) => return Err(error),
+            };
+            let staged = if matches!(index, b' ' | b'?') {
+                true
+            } else {
+                self.output(
+                    self.command()
+                        .args([
+                            "--no-optional-locks",
+                            "--literal-pathspecs",
+                            "diff",
+                            "--cached",
+                            "--no-renames",
+                            "--name-only",
+                            "-z",
+                            after,
+                            "--",
+                        ])
+                        .arg(path),
+                    "diff --cached",
+                )?
+                .is_empty()
+            };
+            if !same || !staged {
+                conflicts.insert(path);
+            }
+        }
+        let changes = self.changed_paths(before, after)?;
+        let ignore_case =
+            self.optional_head(&["config", "--bool", "core.ignorecase"])? == b"true\n";
+        let comparable = |path: &Path| {
+            if ignore_case {
+                PathBuf::from(path.to_string_lossy().to_lowercase())
+            } else {
+                path.to_owned()
+            }
+        };
+        let changes: Vec<_> = changes.iter().map(|path| comparable(path)).collect();
+        let ignored = self.ignored_paths()?;
+        for path in nul_entries(&ignored).map(|name| Path::new(OsStr::from_bytes(name))) {
+            let key = comparable(path);
+            if changes
+                .iter()
+                .any(|change| key.starts_with(change) || change.starts_with(&key))
+            {
+                conflicts.insert(path);
+            }
+        }
+        Ok(conflicts
+            .into_iter()
+            .map(|path| path.to_string_lossy().escape_debug().to_string())
+            .collect())
+    }
+
+    pub fn sync_install(
+        &self,
+        branch: &str,
+        accepted: &str,
+        before: &str,
+        tracking: Option<&str>,
+        after: &str,
+    ) -> io::Result<(Vec<String>, Vec<String>)> {
+        let mut updates =
+            format!("start\noption no-deref\nupdate {branch} {after} {before}\noption no-deref\n");
+        match tracking {
+            Some(previous) => updates.push_str(&format!("update {accepted} {after} {previous}\n")),
+            None => updates.push_str(&format!("create {accepted} {after}\n")),
+        }
+        let proposals = self.output(
+            self.command().args([
+                "for-each-ref",
+                "--format=%(refname) %(objectname) %(symref)",
+                "refs/apk2/proposals/",
+            ]),
+            "for-each-ref",
+        )?;
+        let mut deleted = Vec::new();
+        let mut unmerged = Vec::new();
+        for line in std::str::from_utf8(&proposals)
+            .map_err(io::Error::other)?
+            .lines()
+        {
+            let mut fields = line.split_ascii_whitespace();
+            let (Some(name), Some(oid)) = (fields.next(), fields.next()) else {
+                return Err(io::Error::other("invalid proposal ref listing"));
+            };
+            if fields.next().is_none() && self.is_ancestor(oid, after)? {
+                updates.push_str(&format!("option no-deref\ndelete {name} {oid}\n"));
+                deleted.push(name.to_owned());
+            } else {
+                unmerged.push(name.to_owned());
+            }
+        }
+        updates.push_str("prepare\n");
+        let mut child = self
+            .command()
+            .args(["update-ref", "--stdin"])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()?;
+        let mut input = child.stdin.take().expect("piped stdin");
+        let mut output = BufReader::new(child.stdout.take().expect("piped stdout"));
+        let result = (|| {
+            input.write_all(updates.as_bytes())?;
+            for expected in ["start: ok\n", "prepare: ok\n"] {
+                let mut line = String::new();
+                output.read_line(&mut line)?;
+                if line != expected {
+                    return Err(io::Error::other("could not lock refs for sync"));
+                }
+            }
+            // Ref locks protect the compare-and-swap while Git installs the checked tree.
+            self.output(
+                self.command().args(["read-tree", "--reset", "-u", after]),
+                "read-tree",
+            )?;
+            input.write_all(b"commit\n")?;
+            Ok::<_, io::Error>(())
+        })();
+        drop(input);
+        Self::checked_output(child.wait_with_output()?, "update-ref")?;
+        result?;
+        if !self.checkout_status(&["--no-renames"])?.is_empty() {
+            return Err(io::Error::other("checkout is still dirty after sync"));
+        }
+        Ok((deleted, unmerged))
     }
 
     pub fn checkout_snapshot(&self, scratch: &Path) -> io::Result<CheckoutSnapshot> {
@@ -301,18 +560,7 @@ impl<'a> Git<'a> {
         }
 
         let inside_scratch = scratch.strip_prefix(self.directory).ok();
-        let status = self.output(
-            self.command().args([
-                "--no-optional-locks",
-                "-c",
-                "core.fsmonitor=false",
-                "status",
-                "--porcelain=v1",
-                "-z",
-                "--untracked-files=all",
-            ]),
-            "status",
-        )?;
+        let status = self.checkout_status(&[])?;
         let mut status_entries = nul_entries(&status);
         let mut files = Vec::new();
         while let Some(entry) = status_entries.next() {
@@ -364,16 +612,7 @@ impl<'a> Git<'a> {
                 .extend_from_slice(blob.as_bytes());
         }
 
-        let ignored = self.output(
-            self.command().args([
-                "ls-files",
-                "--others",
-                "--ignored",
-                "--exclude-standard",
-                "-z",
-            ]),
-            "ls-files --ignored",
-        )?;
+        let ignored = self.ignored_paths()?;
         for path in nul_entries(&ignored) {
             let relative = Path::new(OsStr::from_bytes(path));
             if !inside_scratch.is_some_and(|scratch| relative.starts_with(scratch)) {
@@ -385,6 +624,19 @@ impl<'a> Git<'a> {
             }
         }
         Ok(CheckoutSnapshot(entries))
+    }
+
+    fn ignored_paths(&self) -> io::Result<Vec<u8>> {
+        self.output(
+            self.command().args([
+                "ls-files",
+                "--others",
+                "--ignored",
+                "--exclude-standard",
+                "-z",
+            ]),
+            "ls-files --ignored",
+        )
     }
 
     fn optional_head(&self, arguments: &[&str]) -> io::Result<Vec<u8>> {
@@ -445,11 +697,34 @@ impl<'a> Git<'a> {
         object_id(&output)
     }
 
+    pub fn is_linear_revision(&self, base: &str, commit: &str) -> io::Result<bool> {
+        let output = self.output(
+            self.command().args([
+                "rev-list",
+                "--first-parent",
+                "--parents",
+                commit,
+                &format!("^{base}"),
+            ]),
+            "rev-list",
+        )?;
+        let history = String::from_utf8(output).map_err(io::Error::other)?;
+        let mut next = commit;
+        for line in history.lines() {
+            let mut fields = line.split_ascii_whitespace();
+            match (fields.next(), fields.next(), fields.next()) {
+                (Some(current), Some(parent), None) if current == next => next = parent,
+                _ => return Ok(false),
+            }
+        }
+        Ok(commit != base && next == base)
+    }
+
     pub fn matches_commit(
         &self,
         commit: &str,
         tree: &str,
-        parent: &str,
+        parent: Option<&str>,
         message: &str,
     ) -> io::Result<bool> {
         let output = self.output(self.command().args(["cat-file", "-t", commit]), "cat-file")?;
@@ -467,7 +742,9 @@ impl<'a> Git<'a> {
         let matches_tree =
             headers.next().and_then(|line| line.strip_prefix(b"tree ")) == Some(tree.as_bytes());
         let mut parents = headers.filter_map(|line| line.strip_prefix(b"parent "));
-        let matches_parent = parents.next() == Some(parent.as_bytes()) && parents.next().is_none();
+        let matches_parent = parent.is_none_or(|parent| {
+            parents.next() == Some(parent.as_bytes()) && parents.next().is_none()
+        });
         let same_message = std::str::from_utf8(&raw[separator + 2..])
             .is_ok_and(|actual| actual.trim_end_matches('\n') == message.trim_end_matches('\n'));
         Ok(matches_tree && matches_parent && same_message)
@@ -479,11 +756,15 @@ impl<'a> Git<'a> {
         base: &str,
         target: &str,
         commit: &str,
-        existing: bool,
+        existing: Option<&str>,
     ) -> io::Result<()> {
-        let operation = if existing { "verify" } else { "create" };
+        let operation = match existing {
+            Some(old) if old == commit => format!("verify {target} {old}"),
+            Some(old) => format!("update {target} {commit} {old}"),
+            None => format!("create {target} {commit}"),
+        };
         let input = format!(
-            "start\noption no-deref\nverify {source} {base}\noption no-deref\n{operation} {target} {commit}\nprepare\ncommit\n"
+            "start\noption no-deref\nverify {source} {base}\noption no-deref\n{operation}\nprepare\ncommit\n"
         );
         let mut child = self
             .command()

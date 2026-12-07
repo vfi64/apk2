@@ -334,6 +334,35 @@ fn execute(
     }
 }
 
+pub fn changed_note(
+    root: &Path,
+    git: &Git<'_>,
+    base: &str,
+    policy: &policy::Policy,
+) -> Result<Option<(PathBuf, String)>, Failure> {
+    let Some(note) = &policy.note else {
+        return Ok(None);
+    };
+    let path: PathBuf = Path::new(note).components().collect();
+    let (source, _) = read_note(root, &path)
+        .map_err(|error| Failure::blocked(format!("task note {note}: {}", error.message)))?;
+    if git.note_at(base, &path)?.as_deref() == Some(&source) {
+        return Ok(None);
+    }
+    if let Err(TaskError::Invalid(violations)) = validate(&source) {
+        let violation = &violations[0];
+        return Err(Failure::blocked(format!(
+            "{note}:{}: {}: {}",
+            violation.line, violation.field, violation.problem
+        )));
+    }
+    accepted_commit(
+        git,
+        policy.accepted_ref.as_deref().unwrap_or(DEFAULT_ACCEPTED),
+    )?;
+    Ok(Some((path, source)))
+}
+
 fn accepted_commit(git: &Git<'_>, revision: &str) -> Result<String, Failure> {
     git.resolve_accepted_commit(revision).map_err(|error| {
         Failure::blocked(format!(

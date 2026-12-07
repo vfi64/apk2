@@ -1,9 +1,11 @@
 use crate::gate::{self, Failure, Report, State};
 use crate::repository::Git;
+use crate::task_note;
 
 pub struct Request {
     pub source: String,
     pub name: String,
+    pub revise: bool,
     pub message: String,
 }
 
@@ -13,9 +15,9 @@ pub struct Receipt {
 }
 
 pub fn run(
-    gate_request: gate::Request,
+    mut gate_request: gate::Request,
     request: Request,
-) -> Result<(Report, Option<Receipt>), Failure> {
+) -> Result<(Report, Option<Receipt>, bool), Failure> {
     let workspace = gate::resolve(&gate_request)?;
     let git = workspace.git();
     let target = proposal_ref(&git, &request)?;
@@ -30,20 +32,51 @@ pub fn run(
         return Err(Failure::blocked("proposal ref is symbolic"));
     }
 
+    let revision = if request.revise {
+        let commit = git
+            .read_ref(&target)?
+            .ok_or_else(|| Failure::blocked("proposal to revise does not exist"))?;
+        if !git.is_linear_revision(&workspace.base, &commit)? {
+            return Err(Failure::blocked(
+                "proposal is outside the revision chain for the expected base",
+            ));
+        }
+        Some(commit)
+    } else {
+        None
+    };
+    let note = match &workspace.policy {
+        Some(policy) => {
+            task_note::changed_note(&workspace.root, &git, &workspace.base, &policy.policy)?
+        }
+        None => None,
+    };
+    if let Some((path, _)) = &note {
+        if !gate_request.paths.contains(path) {
+            gate_request.paths.push(path.clone());
+        }
+    }
     let mut report = gate::check(&workspace, &gate_request)?;
     if !matches!(report.state, State::Pass) {
-        return Ok((report, None));
+        return Ok((report, None, note.is_some()));
     }
     let tree = report
         .tree
         .as_deref()
         .expect("the gate returns a tree on PASS");
-    match publish(&git, &request, &workspace.base, tree, &target) {
-        Ok(receipt) => Ok((report, Some(receipt))),
+    if let Some((path, expected)) = &note {
+        if git.note_at(tree, path)?.as_deref() != Some(expected) {
+            return Err(Failure::blocked(
+                "task note changed while preparing the proposal",
+            ));
+        }
+    }
+    match publish(&git, &request, &workspace.base, tree, &target, revision) {
+        Ok(receipt) => Ok((report, Some(receipt), note.is_some())),
         Err(error) => {
             eprintln!("apk2: {}", error.message);
             report.state = error.state;
-            Ok((report, None))
+            Ok((report, None, note.is_some()))
         }
     }
 }
@@ -78,14 +111,28 @@ fn publish(
     base: &str,
     tree: &str,
     target: &str,
+    revision: Option<String>,
 ) -> Result<Receipt, Failure> {
     if git.is_symbolic_ref(target)? {
         return Err(Failure::blocked("proposal ref is symbolic"));
     }
-    let existing = git.read_ref(target)?;
+    let existing = match revision {
+        Some(previous) => Some(previous),
+        None => git.read_ref(target)?,
+    };
     let (commit, outcome) = match &existing {
-        Some(commit) if git.matches_commit(commit, tree, base, &request.message)? => {
+        Some(commit)
+            if git.matches_commit(
+                commit,
+                tree,
+                (!request.revise).then_some(base),
+                &request.message,
+            )? =>
+        {
             (commit.clone(), "NOOP")
+        }
+        Some(commit) if request.revise => {
+            (git.create_commit(tree, commit, &request.message)?, "DONE")
         }
         Some(_) => {
             return Err(Failure::blocked(
@@ -96,11 +143,11 @@ fn publish(
     };
 
     if let Err(error) =
-        git.publish_proposal(&request.source, base, target, &commit, existing.is_some())
+        git.publish_proposal(&request.source, base, target, &commit, existing.as_deref())
     {
         let source_now = git.read_ref(&request.source)?;
         let target_now = git.read_ref(target)?;
-        if existing.is_none() && target_now.as_deref() == Some(commit.as_str()) {
+        if existing.as_deref() != Some(&commit) && target_now.as_deref() == Some(&commit) {
             // The subprocess failed but the commit may already be published.
             return Err(error.into());
         }

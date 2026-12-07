@@ -132,7 +132,11 @@ pub fn head(git: &Git<'_>, identity: &str) -> Result<Option<Loaded>, Failure> {
 }
 
 pub fn required(value: Option<Loaded>) -> Result<Loaded, Failure> {
-    value.ok_or_else(|| invalid(1, "policy", "missing from the selected commit"))
+    value.ok_or_else(missing)
+}
+
+pub fn missing() -> Failure {
+    invalid(1, "policy", "missing from the selected commit")
 }
 
 fn invalid(line: usize, field: &str, message: impl std::fmt::Display) -> Failure {

@@ -78,6 +78,50 @@ symbolic ref yields `BLOCKED`. When there is no successful proposal, `commit`
 and `outcome` are null. A failed ref transaction can leave an unreferenced Git
 object behind. A retry rechecks the tree and the state of both refs.
 
+### Include task decisions in the proposal
+
+When the task note configured by the base policy differs from `--base`,
+`propose` includes it in the candidate even if `--path` only names code.
+It checks the changed note with the same validation as `apk2 task check`
+and blocks the proposal if the note is invalid. The report sets
+`note_included` to `true` when the proposal includes a changed note.
+An unchanged note requires explicit selection to enter the path list.
+The protected-path rules apply to the automatically included note.
+
+### Revise an open proposal
+
+Repeat the proposal command with the same `--proposal NAME` and `--base`,
+and add `--revise`. The current proposal must descend from that base along
+a single-parent chain. A revision checks the new candidate, creates a
+commit whose parent is the current proposal, and updates the ref only if
+its old value still matches. The same tree and message yield `NOOP`.
+Push the same ref again to update the open pull request by fast-forward:
+
+```sh
+git push origin refs/apk2/proposals/NAME:refs/heads/apk2/NAME
+```
+
+## Sync after the owner merges
+
+From the repository root, run:
+
+```sh
+apk2 sync --root "$PWD" --identity github.com/OWNER/REPO
+```
+
+With the accepted branch checked out (for example `main` for
+`refs/remotes/origin/main`), `sync` fetches just that branch from `origin`.
+HEAD must be an ancestor of the fetched commit. Local edits, deletions and
+untracked copies must match the fetched state, and staged changes must match
+it in the index as well. A mismatch returns `BLOCKED` with the affected paths.
+Index entries hidden from normal status checking also block sync. Ignored
+files stay in place, and an update that would replace one is blocked.
+
+On `PASS`, `sync` advances the local branch and its tracking ref, updates the
+worktree and index, and reports the old and new commit IDs. It lists removed
+local proposal refs under `deleted` and retained proposal refs under
+`unmerged`. The remote operation is a read.
+
 ## Committed policy and initialization
 
 Run `apk2 init --root ROOT --identity github.com/OWNER/REPO` from the target
@@ -126,6 +170,12 @@ from a proposal ref to its namespace on `origin`, with force options excluded.
 If Claude settings already exist, an owner can add the hook explicitly.
 `apk2` must be on the Claude session's `PATH`, or the hook blocks every Bash
 command.
+
+Direct `gh api` reads can use options such as `--jq`, `-H` and `--paginate`.
+The hook blocks any argument beginning with `-X`, `--method`, `-f`, `-F`,
+`--field`, `--raw-field` or `--input`, wherever it occurs in the command.
+This rule also covers absolute paths to `gh` and applies before policy
+allowlists.
 
 The hook catches accidental direct commands. Scripts, aliases and subprocesses
 can run outside its check. GitHub enforces repository permissions.

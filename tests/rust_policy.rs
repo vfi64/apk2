@@ -316,6 +316,14 @@ fn init_creates_only_missing_files_and_keeps_mtimes_on_retry() {
     assert!(fs::read_to_string(repo.0.join(".apk2/policy.toml"))
         .unwrap()
         .contains("accepted_ref = \"refs/remotes/origin/main\""));
+    let rules = fs::read_to_string(repo.0.join(".apk2/AGENT_RULES.md")).unwrap();
+    for rule in [
+        "- Write the next step without a pull request number.",
+        "- To change an open proposal, use `apk2 propose --revise` with the same name.",
+        "- After the owner merges, run `apk2 sync` before further work.",
+    ] {
+        assert!(rules.lines().any(|line| line == rule), "{rule}");
+    }
     let files = [
         ".apk2/policy.toml",
         "TASK.md",
@@ -416,6 +424,15 @@ fn claude_hook_checks_committed_policy_and_blocks_disallowed_commands() {
         ("echo 'git commit' | cat", 0),
         ("echo x || git -c a=b commit", 2),
         ("printf a; git commit", 2),
+        ("gh api repos/o/r/pulls/3/merge -X PUT", 2),
+        ("gh api -XPUT repos/o/r/pulls/3/merge", 2),
+        ("gh api --method=PUT repos/o/r/pulls/3/merge", 2),
+        ("gh api repos/o/r/merges -f base=main -f head=x", 2),
+        ("/usr/bin/gh api repos/o/r/pulls/3/merge -X PUT", 2),
+        (
+            "gh api repos/o/r/pulls/3 --jq '.state' -H 'Accept: application/json' --paginate",
+            0,
+        ),
         ("echo x\ngit commit", 2),
     ] {
         hook("Bash", command, code);
@@ -469,4 +486,284 @@ fn a_manual_checker_cannot_replace_committed_checks() {
         .git(&["for-each-ref", "refs/apk2/proposals/"])
         .is_empty());
     report(repo.gate(&["--path", "input"]), 1, "REJECTED");
+}
+
+fn propose(repo: &Repo, name: &str, message: &str, more: &[&str]) -> Output {
+    repo.apk2(
+        &[
+            "propose",
+            "--root",
+            repo.0.to_str().unwrap(),
+            "--identity",
+            "github.com/example/pilot",
+            "--base",
+            &repo.git(&["rev-parse", "HEAD"]),
+            "--source-ref",
+            "refs/heads/main",
+            "--proposal",
+            name,
+            "--message",
+            message,
+            "--path",
+            "input",
+        ],
+        more,
+    )
+}
+
+#[test]
+fn propose_carries_valid_changed_notes_and_rejects_invalid_notes() {
+    let repo = Repo::new();
+    let note = "## Goal and acceptance\n- Check passes\n## Decisions\n| Decision | Reason | Decided by | Evidence |\n| --- | --- | --- | --- |\n| none so far | none so far | none so far | none so far |\n## Scope of approval\nAllowed:\n- Test\nNot allowed:\n- Merge\n## Next step\n- Ask\n";
+    repo.git(&["config", "user.name", "Fixture"]);
+    repo.git(&["config", "user.email", "fixture@example.invalid"]);
+    repo.policy(&format!(
+        "note='TASK.md'\naccepted_ref='refs/heads/main'\n{POLICY}{CHECK}"
+    ));
+    fs::write(repo.0.join("TASK.md"), note).unwrap();
+    repo.commit();
+    fs::write(repo.0.join("input"), "updated\n").unwrap();
+    let value = report(propose(&repo, "unchanged", "Edit", &[]), 0, "PASS");
+    assert_eq!(value["note_included"], false);
+    assert_eq!(
+        repo.git(&["show", "refs/apk2/proposals/unchanged:TASK.md"]),
+        note.trim()
+    );
+
+    report(
+        repo.apk2(
+            &["task", "decide"],
+            &[
+                "--decision",
+                "Go",
+                "--reason",
+                "Ready",
+                "--by",
+                "Owner",
+                "--evidence",
+                "Review",
+            ],
+        ),
+        0,
+        "PASS",
+    );
+    let value = report(propose(&repo, "changed", "Edit", &[]), 0, "PASS");
+    assert_eq!(value["note_included"], true);
+    assert!(repo
+        .git(&["show", "refs/apk2/proposals/changed:TASK.md"])
+        .contains("| Go | Ready | Owner | Review |"));
+
+    fs::write(repo.0.join("TASK.md"), "## Incomplete\n").unwrap();
+    let output = propose(&repo, "invalid", "Edit", &[]);
+    assert!(String::from_utf8_lossy(&output.stderr).contains("missing heading"));
+    report(output, 3, "BLOCKED");
+    assert!(repo
+        .git(&["for-each-ref", "refs/apk2/proposals/invalid"])
+        .is_empty());
+}
+
+#[test]
+fn revise_extends_the_proposal_and_pushes_without_force() {
+    let repo = Repo::new();
+    repo.git(&["config", "user.name", "Fixture"]);
+    repo.git(&["config", "user.email", "fixture@example.invalid"]);
+    repo.policy(&format!("{POLICY}{CHECK}"));
+    repo.commit();
+    report(
+        propose(&repo, "missing", "Edit", &["--revise"]),
+        3,
+        "BLOCKED",
+    );
+    let base = repo.git(&["rev-parse", "HEAD"]);
+    let before_base = repo.git(&["rev-parse", "HEAD^"]);
+    repo.git(&["update-ref", "refs/apk2/proposals/foreign", &before_base]);
+    report(
+        propose(&repo, "foreign", "Edit", &["--revise"]),
+        3,
+        "BLOCKED",
+    );
+    fs::write(repo.0.join("input"), "first\n").unwrap();
+    let original = report(propose(&repo, "rev", "Edit", &[]), 0, "PASS");
+    let original = original["commit"].as_str().unwrap();
+    assert_eq!(repo.git(&["rev-parse", "refs/apk2/proposals/rev^"]), base);
+    let fixture = Repo::new();
+    let bare = fixture.0.join("remote.git");
+    let url = bare.to_str().unwrap();
+    repo.git(&["init", "--bare", url]);
+    repo.git(&["remote", "set-url", "--push", "origin", url]);
+    let transfer = "refs/apk2/proposals/rev:refs/heads/apk2/rev";
+    repo.git(&["push", "origin", transfer]);
+    fs::write(repo.0.join("input"), "second\n").unwrap();
+    report(propose(&repo, "rev", "Edit", &[]), 3, "BLOCKED");
+    let revised = report(propose(&repo, "rev", "Revised", &["--revise"]), 0, "PASS");
+    assert_eq!(revised["outcome"], "DONE");
+    assert_eq!(
+        repo.git(&["rev-parse", "refs/apk2/proposals/rev^"]),
+        original
+    );
+    repo.git(&["push", "origin", transfer]);
+    assert_eq!(
+        repo.git(&["--git-dir", url, "rev-parse", "refs/heads/apk2/rev"]),
+        revised["commit"].as_str().unwrap()
+    );
+    let no_change = report(propose(&repo, "rev", "Revised", &["--revise"]), 0, "PASS");
+    assert_eq!(no_change["outcome"], "NOOP");
+    assert_eq!(no_change["commit"], revised["commit"]);
+    fs::write(repo.0.join("input"), "third\n").unwrap();
+    report(propose(&repo, "rev", "Third", &["--revise"]), 0, "PASS");
+    assert_eq!(
+        repo.git(&["rev-parse", "refs/apk2/proposals/rev^"]),
+        revised["commit"].as_str().unwrap()
+    );
+    repo.git(&["push", "origin", transfer]);
+}
+
+#[test]
+fn sync_accepts_merged_copies_and_preserves_a_divergent_checkout() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let repo = Repo::new();
+    let remote = Repo::new();
+    let bare = remote.0.join("origin.git");
+    let bin = remote.0.join("bin");
+    fs::create_dir(&bin).unwrap();
+    let shim = bin.join("git");
+    fs::write(
+        &shim,
+        "#!/bin/sh\ncase \"$1\" in\n  fetch|ls-remote) exec \"$APK2_REAL_GIT\" -c \"url.$APK2_TEST_REMOTE.insteadOf=https://github.com/example/pilot.git\" \"$@\" ;;\nesac\nexec \"$APK2_REAL_GIT\" \"$@\"\n",
+    )
+    .unwrap();
+    fs::set_permissions(&shim, fs::Permissions::from_mode(0o755)).unwrap();
+    let real_git = Command::new("sh")
+        .args(["-c", "command -v git"])
+        .output()
+        .unwrap();
+    assert!(real_git.status.success());
+    let path = std::env::join_paths(
+        std::iter::once(bin).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
+    )
+    .unwrap();
+    let sync = || {
+        Command::new(env!("CARGO_BIN_EXE_apk2"))
+            .current_dir(&repo.0)
+            .args(["sync", "--root"])
+            .arg(&repo.0)
+            .args(["--identity", "github.com/example/pilot"])
+            .env("PATH", &path)
+            .env(
+                "APK2_REAL_GIT",
+                String::from_utf8_lossy(&real_git.stdout).trim(),
+            )
+            .env("APK2_TEST_REMOTE", &bare)
+            .output()
+            .unwrap()
+    };
+
+    let (header, hook) = POLICY.split_once("[hook]").unwrap();
+    repo.policy(&format!(
+        "{header}accepted_ref = 'refs/remotes/origin/main'\n[hook]{hook}{CHECK}"
+    ));
+    fs::write(repo.0.join(".gitignore"), "private-cache\n").unwrap();
+    repo.commit();
+    let before = repo.git(&["rev-parse", "HEAD"]);
+    remote.git(&["init", "--bare", bare.to_str().unwrap()]);
+    repo.git(&["push", bare.to_str().unwrap(), "main:main"]);
+    remote.git(&["fetch", bare.to_str().unwrap(), "main"]);
+    remote.git(&["checkout", "--detach", "FETCH_HEAD"]);
+    fs::write(remote.0.join("input"), "accepted edit\n").unwrap();
+    fs::write(remote.0.join("new"), "accepted copy\n").unwrap();
+    remote.git(&["add", "--", "input", "new"]);
+    remote.git(&["commit", "-m", "Accepted changes"]);
+    let after = remote.git(&["rev-parse", "HEAD"]);
+    remote.git(&["push", bare.to_str().unwrap(), "HEAD:main"]);
+    repo.git(&["fetch", bare.to_str().unwrap(), "main"]);
+    repo.git(&["update-ref", "refs/remotes/origin/main", &before]);
+    repo.git(&["update-ref", "refs/apk2/proposals/merged", &after]);
+    let other = repo.git(&[
+        "commit-tree",
+        "HEAD^{tree}",
+        "-p",
+        &before,
+        "-m",
+        "Unmerged",
+    ]);
+    repo.git(&["update-ref", "refs/apk2/proposals/unmerged", &other]);
+    fs::write(repo.0.join("input"), "accepted edit\n").unwrap();
+    fs::write(repo.0.join("private-cache"), "keep ignored bytes\n").unwrap();
+    fs::write(repo.0.join("new"), "local bytes\n").unwrap();
+
+    let snapshot = || {
+        (
+            repo.git(&["for-each-ref", "--format=%(refname) %(objectname)"]),
+            repo.git(&["symbolic-ref", "HEAD"]),
+            fs::read(repo.0.join(".git/index")).unwrap(),
+            fs::read(repo.0.join(".git/FETCH_HEAD")).unwrap(),
+            ["input", "new", "private-cache"].map(|file| fs::read(repo.0.join(file)).unwrap()),
+        )
+    };
+    let original = snapshot();
+    let blocked = report(sync(), 3, "BLOCKED");
+    assert!(blocked["reason"].as_str().unwrap().contains("new"));
+    assert_eq!(snapshot(), original);
+
+    fs::write(repo.0.join("new"), "accepted copy\n").unwrap();
+    repo.git(&["update-index", "--assume-unchanged", "input"]);
+    let original = snapshot();
+    let blocked = report(sync(), 3, "BLOCKED");
+    assert!(blocked["reason"].as_str().unwrap().contains("input"));
+    assert_eq!(snapshot(), original);
+    repo.git(&["update-index", "--no-assume-unchanged", "input"]);
+
+    repo.git(&["checkout", "-b", "other"]);
+    let original = snapshot();
+    let blocked = report(sync(), 3, "BLOCKED");
+    assert!(blocked["reason"]
+        .as_str()
+        .unwrap()
+        .contains("HEAD must point"));
+    assert_eq!(snapshot(), original);
+
+    repo.git(&["checkout", "main"]);
+    repo.git(&["update-ref", "refs/heads/main", &other]);
+    let original = snapshot();
+    let blocked = report(sync(), 3, "BLOCKED");
+    assert!(blocked["reason"]
+        .as_str()
+        .unwrap()
+        .contains("not an ancestor"));
+    assert_eq!(snapshot(), original);
+    repo.git(&["update-ref", "refs/heads/main", &before]);
+
+    fs::write(repo.0.join("new"), "accepted copy\n").unwrap();
+    let pass = report(sync(), 0, "PASS");
+    assert_eq!(pass["before"], before);
+    assert_eq!(pass["after"], after);
+    assert_eq!(
+        pass["deleted"],
+        serde_json::json!(["refs/apk2/proposals/merged"])
+    );
+    assert_eq!(
+        pass["unmerged"],
+        serde_json::json!(["refs/apk2/proposals/unmerged"])
+    );
+    assert_eq!(
+        repo.git(&["rev-parse", "HEAD", "refs/remotes/origin/main"]),
+        format!("{after}\n{after}")
+    );
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+    assert_eq!(
+        repo.git(&[
+            "for-each-ref",
+            "--format=%(objectname)",
+            "refs/apk2/proposals/"
+        ]),
+        other
+    );
+    assert_eq!(
+        fs::read(repo.0.join("private-cache")).unwrap(),
+        b"keep ignored bytes\n"
+    );
+    let pass = report(sync(), 0, "PASS");
+    assert_eq!(pass["before"], after);
+    assert_eq!(pass["deleted"], serde_json::json!([]));
 }

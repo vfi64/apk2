@@ -1,14 +1,13 @@
 use std::ffi::OsString;
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
-use std::path::PathBuf;
 use std::process::ExitCode;
 
-use crate::gate::{resolve_root, Failure, State};
+use crate::gate::{Failure, State};
 use crate::repository::{Git, DEFAULT_HOOK_ALLOW, DEFAULT_HOOK_DENY};
 
 const NOTE: &str = "# Task\n\n## Goal and acceptance\n- Record a verifiable acceptance criterion.\n\n## Decisions\n| Decision | Reason | Decided by | Evidence |\n| --- | --- | --- | --- |\n| none so far | none so far | none so far | none so far |\n\n## Scope of approval\nAllowed:\n- Inspect the repository and ask for approval.\nNot allowed:\n- Merge a pull request.\n\n## Next step\n- Ask the owner for the first task.\n";
-const RULES: &str = "# Agent rules\n\n- Start with `apk2 task view`.\n- Record each owner decision as it is made with `apk2 task decide`.\n- Submit changes only through `apk2 propose`.\n- Transfer a proposal only with `git push origin refs/apk2/proposals/NAME:refs/heads/apk2/NAME`.\n- Leave merges to the owner.\n";
+const RULES: &str = "# Agent rules\n\n- Start with `apk2 task view`.\n- Record each owner decision as it is made with `apk2 task decide`.\n- Submit changes only through `apk2 propose`.\n- Transfer a proposal only with `git push origin refs/apk2/proposals/NAME:refs/heads/apk2/NAME`.\n- Leave merges to the owner.\n- Write the next step without a pull request number.\n- To change an open proposal, use `apk2 propose --revise` with the same name.\n- After the owner merges, run `apk2 sync` before further work.\n";
 const SETTINGS: &str = "{\n  \"hooks\": {\n    \"PreToolUse\": [{\"matcher\": \"Bash\", \"hooks\": [{\"type\": \"command\", \"command\": \"apk2 hook claude || exit 2\"}]}]\n  }\n}\n";
 
 pub fn command(args: impl Iterator<Item = OsString>, usage: &str) -> ExitCode {
@@ -36,26 +35,12 @@ pub fn command(args: impl Iterator<Item = OsString>, usage: &str) -> ExitCode {
 }
 
 fn run(
-    mut args: impl Iterator<Item = OsString>,
+    args: impl Iterator<Item = OsString>,
     usage: &str,
     created: &mut Vec<&'static str>,
     skipped: &mut Vec<&'static str>,
 ) -> Result<(), Failure> {
-    let bad = || Failure::blocked(usage);
-    let mut root = None;
-    let mut identity = None;
-    while let Some(option) = args.next() {
-        let value = args.next().ok_or_else(bad)?;
-        match option.to_str() {
-            Some("--root") if root.is_none() => root = Some(PathBuf::from(value)),
-            Some("--identity") if identity.is_none() => {
-                identity = Some(value.into_string().map_err(|_| bad())?)
-            }
-            _ => return Err(bad()),
-        }
-    }
-    let identity = identity.ok_or_else(bad)?;
-    let root = resolve_root(&root.ok_or_else(bad)?, &identity)?;
+    let (root, identity) = crate::gate::workspace_args(args, usage)?;
     let git = Git::new(&root);
     let mut policy = format!(
         "schema = 1\nidentity = {}\nnote = \"TASK.md\"\n",
