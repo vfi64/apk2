@@ -6,7 +6,7 @@ use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 
 use super::parse::{decision_rows, sections};
-use super::{Note, TaskError, Violation, DECISIONS, GOAL, NEXT, NO_DECISION};
+use super::{Note, Violation, DECISIONS, GOAL, NEXT, NO_DECISION};
 use crate::gate::{is_relative_repo_path, Failure};
 
 fn checked_file(root: &Path, note: &Path) -> Result<(PathBuf, Metadata), Failure> {
@@ -162,53 +162,4 @@ pub(super) fn render_note(note: &Note<'_>, path: &Path, accepted: &str) -> Strin
         append(goal.line.number, GOAL, goal.text);
     }
     view
-}
-
-pub(super) fn update_note(
-    source: &str,
-    note: &Note<'_>,
-    cells: &[String; 4],
-    next: Option<&str>,
-) -> Result<String, TaskError> {
-    let row = note.decisions.last().expect("validated decision table");
-    let mut violations = Vec::new();
-    for value in cells {
-        if value.trim().is_empty() || value.contains(['|', '\r', '\n']) {
-            violations.push(Violation::new(
-                row.line.number,
-                DECISIONS,
-                "each argument must be non-empty and contain no pipes or line breaks",
-            ));
-            break;
-        }
-    }
-    if next.is_some_and(|value| value.trim().is_empty() || value.contains(['|', '\r', '\n'])) {
-        violations.push(Violation::new(
-            note.next.line.number,
-            NEXT,
-            "argument must be non-empty and contain no pipes or line breaks",
-        ));
-    }
-    if !violations.is_empty() {
-        return Err(TaskError::Invalid(violations));
-    }
-    let mut updated = source.to_owned();
-    // Edit the later span first so the decision-table offsets stay valid.
-    if let Some(next) = next {
-        updated.replace_range(note.next.start..note.next.line.end(), next.trim());
-    }
-    let new_row = format!(
-        "| {} |",
-        cells
-            .iter()
-            .map(|value| value.trim())
-            .collect::<Vec<_>>()
-            .join(" | ")
-    );
-    if row.cells == NO_DECISION {
-        updated.replace_range(row.line.start..row.line.end(), &new_row);
-    } else {
-        updated.insert_str(row.line.end(), &format!("{}{new_row}", row.line.ending));
-    }
-    Ok(updated)
 }

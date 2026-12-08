@@ -156,7 +156,9 @@ fn checks_valid_notes_and_renders_a_deterministic_sourced_view() {
     expect_code(&first, 0);
     assert_eq!(repo.task("view", &[]).stdout, first.stdout);
     let view = String::from_utf8(first.stdout).unwrap();
-    let lines: Vec<_> = view.lines().collect();
+    let (proposal_state, note) = view.split_once("\n\n").unwrap();
+    assert!(proposal_state.starts_with("apk2 state"));
+    let lines: Vec<_> = note.lines().collect();
     assert_eq!(lines.len(), 5);
     assert_eq!(lines[3], "note.md:9 Decisions — none so far");
     assert!(!view.contains("accepted") && !view.contains("proposed"));
@@ -491,4 +493,87 @@ fn task_accepts_an_explicit_root_from_outside_a_repository() {
         expect_code(&output, 0);
         assert!(String::from_utf8_lossy(&output.stdout).contains("TASK.md:18 Next step"));
     }
+}
+
+#[test]
+fn s5b_decide_replaces_in_place_and_can_change_only_the_next_step() {
+    let repo = Repo::new();
+    let note = repo.0.join(NOTE);
+    let initial = fs::read(&note).unwrap();
+    let mut args = DECISION.to_vec();
+    args.extend(["--supersedes", "9"]);
+    state(&repo.task("decide", &args), 3, "BLOCKED");
+    assert_eq!(fs::read(&note).unwrap(), initial);
+    state(&repo.task("decide", &DECISION), 0, "PASS");
+    let mut second = DECISION;
+    second[1] = "Keep the earlier decision";
+    state(&repo.task("decide", &second), 0, "PASS");
+    let before = fs::read_to_string(&note).unwrap();
+
+    let mut replacement = DECISION;
+    replacement[1] = "Use the updated decision";
+    let args = replacement
+        .into_iter()
+        .chain(["--supersedes", "9"])
+        .collect::<Vec<_>>();
+    assert!(state(&repo.task("decide", &args), 0, "PASS").contains("\"decision_line\":9"));
+    let replaced = before.replace("F1 fail closed", "Use the updated decision");
+    assert_eq!(fs::read_to_string(&note).unwrap(), replaced);
+    let after_refs = repo.git_state();
+    let result = repo.task("decide", &["--next", "Ask about the format"]);
+    assert!(state(&result, 0, "PASS").contains("\"decision_line\":null"));
+    let updated = replaced.replace("Owner decides F1–F9", "Ask about the format");
+    assert_eq!(fs::read_to_string(&note).unwrap(), updated);
+    assert_eq!(repo.git_state(), after_refs);
+
+    for args in [
+        vec!["--decision", "incomplete", "--next", "still incomplete"],
+        vec!["--next", "only next", "--supersedes", "9"],
+    ] {
+        let output = repo.task("decide", &args);
+        state(&output, 3, "BLOCKED");
+        assert!(String::from_utf8_lossy(&output.stderr).contains("usage:"));
+    }
+    let invalid = replacement
+        .into_iter()
+        .chain(["--supersedes", "18"])
+        .collect::<Vec<_>>();
+    state(&repo.task("decide", &invalid), 3, "BLOCKED");
+    assert_eq!(fs::read_to_string(&note).unwrap(), updated);
+}
+
+#[test]
+fn s5b_view_without_proposals_follows_the_note() {
+    let repo = Repo::new();
+    let output = repo.task("view", &[]);
+    expect_code(&output, 0);
+    let view = String::from_utf8(output.stdout).unwrap();
+    assert!(view.starts_with("apk2 state"));
+    assert!(view.contains("remote state as of the last fetch or push"));
+    assert!(view.contains("Next action: Follow the note's next step."));
+    assert!(view.contains("Owner decides F1–F9"));
+}
+
+#[test]
+fn s5b_view_limits_worktree_differences_to_five_paths() {
+    let repo = Repo::new();
+    for index in 1..=6 {
+        let path = repo.0.join(format!("path-{index}"));
+        fs::write(&path, "selected content").unwrap();
+        repo.git(&["add", "--", path.to_str().unwrap()]);
+    }
+    let tree = repo.git(&["write-tree"]);
+    let tree = std::str::from_utf8(&tree).unwrap().trim();
+    let commit = repo.git(&["commit-tree", tree, "-p", "HEAD", "-m", "Proposal"]);
+    let commit = std::str::from_utf8(&commit).unwrap().trim();
+    repo.git(&["update-ref", "refs/apk2/proposals/limit", commit]);
+    repo.git(&["read-tree", "HEAD"]);
+    for index in 1..=6 {
+        fs::remove_file(repo.0.join(format!("path-{index}"))).unwrap();
+    }
+    let output = repo.task("view", &[]);
+    expect_code(&output, 0);
+    let view = String::from_utf8(output.stdout).unwrap();
+    assert!(view.contains("worktree differs (path-1, path-2, path-3, path-4, path-5, …)"));
+    assert!(!view.contains("path-6"));
 }

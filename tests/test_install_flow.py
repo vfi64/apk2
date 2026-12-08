@@ -109,7 +109,9 @@ class PackagedInstallFlow(unittest.TestCase):
             self.assertEqual(self.git(second, "rev-parse", "HEAD"), final["commit"])
             after_view = apk(second, ["task", "view"])
             self.assertIn("accepted — Run the fixture", after_view)
-            self.assertEqual(before_view.splitlines()[0], after_view.splitlines()[0])
+            before_note = before_view.split("\n\n", 1)[1]
+            after_note = after_view.split("\n\n", 1)[1]
+            self.assertEqual(before_note.splitlines()[0], after_note.splitlines()[0])
             with (second / ".apk2/policy.toml").open("a", encoding="utf-8") as handle:
                 handle.write("\n# protected change\n")
             result(second, proposal(second, "protected", ".apk2/policy.toml"), "BLOCKED", 3)
