@@ -976,11 +976,68 @@ fn s5b_view_recovers_the_proposal_lifecycle_and_sync_preserves_ignored_cache() {
 
     fs::write(&input, "proposed second\n").unwrap();
     report(propose(&repo, "unit", "Second", &["--revise"]), 0, "PASS");
-    assert!(view().contains("unit: remote-differs, worktree matches"));
+    let revision_action = format!(
+        "Proposal unit has a revision that is not transferred yet. Transfer it with `git push origin {transfer}`. The open pull request then shows the revision."
+    );
+    let revised = view();
+    assert!(revised.contains("unit: remote-differs, worktree matches"));
+    assert!(
+        revised.contains(&format!("Next action: {revision_action}")),
+        "{revised}"
+    );
+    assert!(!revised.contains("Do not submit it again"));
+    println!("Revised view:\n{revised}");
+
+    repo.git(&[
+        "update-ref",
+        "refs/apk2/proposals/review",
+        "refs/remotes/origin/apk2/unit",
+    ]);
+    repo.git(&[
+        "push",
+        "origin",
+        "refs/apk2/proposals/review:refs/heads/apk2/review",
+    ]);
+    let mixed = view();
+    assert!(mixed.contains("review: transferred"));
+    let action = mixed
+        .lines()
+        .find(|line| line.starts_with("Next action:"))
+        .unwrap();
+    assert_eq!(action, format!("Next action: {revision_action}"));
+
+    for name in ["zeta", "alpha"] {
+        repo.git(&[
+            "update-ref",
+            &format!("refs/apk2/proposals/{name}"),
+            proposal,
+        ]);
+    }
+    let pending = view();
+    let action = pending
+        .lines()
+        .find(|line| line.starts_with("Next action:"))
+        .unwrap();
+    let alpha = action.find("Transfer proposal alpha").unwrap();
+    let unit = action.find(&revision_action).unwrap();
+    let zeta = action.find("Transfer proposal zeta").unwrap();
+    assert!(alpha < unit && unit < zeta, "{action}");
+    for name in ["zeta", "alpha"] {
+        repo.git(&["update-ref", "-d", &format!("refs/apk2/proposals/{name}")]);
+    }
+
     fs::write(&input, "changed since proposal\n").unwrap();
     assert!(view().contains("unit: remote-differs, worktree differs (input)"));
     fs::write(&input, "proposed second\n").unwrap();
     repo.git(&["push", "origin", transfer]);
+    let transferred_again = view();
+    assert!(transferred_again.contains("unit: transferred, worktree matches"));
+    let action = transferred_again
+        .lines()
+        .find(|line| line.starts_with("Next action:"))
+        .unwrap();
+    assert!(action.contains("Proposal unit is submitted and waits for the owner's review"));
+    assert!(!action.contains("not transferred yet"));
     repo.git(&["push", bare, &format!("{proposal}:refs/heads/main")]);
     repo.git(&["-c", &alias, "fetch", "origin", "main"]);
     let merged = view();

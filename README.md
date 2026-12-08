@@ -238,7 +238,8 @@ Not allowed:
 The `apk2 state` section at the top of `view` lists proposals as `local`,
 `transferred`, `remote-differs` or `merged`. For open proposals it also
 compares the changed paths with the worktree and shows up to five differences.
-Its `Next action` takes precedence over the next step recorded in the note.
+`remote-differs` suggests pushing the pending revision to update the open pull
+request. The `Next action` takes precedence over the next step in the note.
 The remote state reflects the last fetch or push. The command reads local Git
 data and leaves the checkout as it is.
 
