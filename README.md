@@ -126,7 +126,9 @@ local proposal refs under `deleted` and retained proposal refs under
 
 Run `apk2 init --root ROOT --identity github.com/OWNER/REPO` from the target
 worktree. It creates any missing `.apk2/policy.toml`, `TASK.md`,
-`.apk2/AGENT_RULES.md`, and `.claude/settings.json`. Existing files are skipped.
+`.apk2/AGENT_RULES.md`, `.claude/settings.json` and `.gitignore`.
+The generated `.gitignore` covers `__pycache__/`, `*.pyc` and `.DS_Store`.
+Existing files are skipped.
 Point the agent's `AGENTS.md` or `CLAUDE.md` to `.apk2/AGENT_RULES.md`. The owner
 configures at least one check and commits the initial setup. For example:
 
@@ -233,6 +235,13 @@ Not allowed:
 ```
 
 `check` emits JSON with `state`, `note`, and line-numbered `violations`.
+The `apk2 state` section at the top of `view` lists proposals as `local`,
+`transferred`, `remote-differs` or `merged`. For open proposals it also
+compares the changed paths with the worktree and shows up to five differences.
+Its `Next action` takes precedence over the next step recorded in the note.
+The remote state reflects the last fetch or push. The command reads local Git
+data and leaves the checkout as it is.
+
 `view` emits a deterministic view with the note path and line for each item.
 Decisions present at `--accepted-at REF` are `accepted`. Other decisions are
 `proposed`. Without an explicit ref, apk2 uses `accepted_ref` from the
@@ -241,7 +250,10 @@ Decisions present at `--accepted-at REF` are `accepted`. Other decisions are
 view over 16,000 characters returns `BLOCKED` with no partial view.
 
 `decide` records the decision in the working copy and optionally replaces the
-next step. It emits JSON with `state`, `note`, and `decision_line`. The decision
+next step. It emits JSON with `state`, `note`, and `decision_line`. Use
+`--supersedes LINE` with all four decision fields to replace a decision at
+the line reported by `task view`. Use `--next TEXT` on its own to update
+only the next step. In that case `decision_line` is null. The decision
 is `proposed` until its row appears at the accepted ref. The agent calls
 `task decide` as soon as the owner makes a decision. A future pilot will test
 whether agents do this reliably. The command replaces only the note and

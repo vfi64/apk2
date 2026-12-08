@@ -20,7 +20,7 @@ Maßstab ist [VERFASSUNG_FASSUNG_3.md](VERFASSUNG_FASSUNG_3.md).
 | Fassung 3 | Stand | Beleg |
 | --- | --- | --- |
 | Prüfbeleg und Laufzeiteingaben | JSON enthält Zustand, Basis, Baum, Policy-Blob und Check-Ergebnisse. Der Vorschlagsbeleg ergänzt Commit und Ergebnis. Ein separater Nachweis über Toolchain oder Laufzeit bleibt offen. | `src/main.rs`, `src/gate.rs` |
-| Aufgabennotiz und Wiedereinstieg | `task` prüft, projiziert und aktualisiert die Notiz. Die Ansicht zeigt Quellen und berücksichtigt den akzeptierten Ref. Der Pakettest belegt denselben nächsten Schritt im frischen Klon. | `src/task_note/`, `tests/rust_task_note.rs`, `tests/test_install_flow.py` |
+| Aufgabennotiz und Wiedereinstieg | `task` prüft, projiziert und aktualisiert die Notiz. Die Ansicht zeigt Quellen und berücksichtigt den akzeptierten Ref. Der Abschnitt `apk2 state` leitet Vorschlagszustand und nächste Aktion aus lokalen Git-Refs ab. Der Pakettest belegt denselben nächsten Schritt im frischen Klon. | `src/task_note/`, `tests/rust_task_note.rs`, `tests/test_install_flow.py` |
 | Initialisierung und Agentenadapter | `init` erzeugt die Arbeitsdateien bei Bedarf. Der Claude-Hook prüft Bash-Kommandos gegen die Policy in `HEAD`. Er schützt gegen Versehen. GitHub setzt die Berechtigungen durch. | `src/init.rs`, `src/hook.rs`, `tests/rust_policy.rs` |
 | Prüfumgebung | Geerbte Variablen werden geleert, PATH wird übernommen, HOME und TMPDIR liegen temporär. Prozessisolation und Netzsperre sind zurückgestellt. | `src/gate.rs`, `README.md` |
 | Mutationsgrenze | Ein Budgettest prüft, dass die festgelegten Git-Mutationsliterale in `src/repository/` bleiben. | `tests/test_budgets.py` |
@@ -31,6 +31,6 @@ Maßstab ist [VERFASSUNG_FASSUNG_3.md](VERFASSUNG_FASSUNG_3.md).
 | --- | --- | --- | --- | --- |
 | Öffentliche Kommandos | ≤ 20 | 5 | 7 | `tests/test_budgets.py` |
 | Direkte Abhängigkeiten | ≤ 5 | 0 | 3 | `tests/test_budgets.py` |
-| Kern- und Gesamtcode | ≤ 3.000 / ≤ 10.000 Zeilen | 1.773 / 1.906 | 2.447 / 2.628 | `tests/test_budgets.py` |
+| Kern- und Gesamtcode | ≤ 5.000 (Ausnahme, siehe [`BUDGET_AUSNAHMEN.md`](BUDGET_AUSNAHMEN.md)) / ≤ 10.000 Zeilen, je Datei ≤ 500 | 1.773 / 1.906 | 2.447 / 2.628 | `tests/test_budgets.py` |
 
 Gezählt sind alle Zeilen der versionierten Rust-Dateien unter `src/` einschließlich Leerzeilen und Kommentaren, beim Kern ohne den CLI-Einstieg `src/main.rs` und beim Gesamtcode mit ihm, jeweils ohne Tests.

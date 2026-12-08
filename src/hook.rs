@@ -1,3 +1,5 @@
+mod push_diagnostic;
+
 use std::io;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -87,6 +89,13 @@ fn evaluate() -> Result<(), String> {
             .iter()
             .find(|pattern| matches_prefix(pattern, &words))
         {
+            if pushing {
+                if let Some(reason) =
+                    push_diagnostic::rejected(&words, &loaded.policy.hook.allow, force, git_globals)
+                {
+                    return Err(reason);
+                }
+            }
             return Err(format!("blocked by hook pattern `{}`. Use `apk2 propose` and the approved proposal transfer. Merges are for the owner.", pattern.join(" ")));
         }
     }

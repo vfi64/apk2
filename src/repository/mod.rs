@@ -1,6 +1,7 @@
 mod checkout;
 mod objects;
 mod proposal;
+mod proposal_read;
 mod refs;
 mod sync;
 

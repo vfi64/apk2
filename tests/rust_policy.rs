@@ -308,7 +308,7 @@ fn init_creates_only_missing_files_and_keeps_mtimes_on_retry() {
         "github.com/example/pilot",
     ];
     let first = report(repo.apk2(&args, &[]), 0, "PASS");
-    assert_eq!(first["created"].as_array().unwrap().len(), 3);
+    assert_eq!(first["created"].as_array().unwrap().len(), 4);
     assert_eq!(
         first["skipped"],
         serde_json::json!([".claude/settings.json"])
@@ -342,7 +342,8 @@ fn init_creates_only_missing_files_and_keeps_mtimes_on_retry() {
     let before = snapshot();
     let second = report(repo.apk2(&args, &[]), 0, "PASS");
     assert_eq!(second["created"], serde_json::json!([]));
-    assert_eq!(second["skipped"], serde_json::json!(files));
+    let skipped = files.into_iter().chain([".gitignore"]).collect::<Vec<_>>();
+    assert_eq!(second["skipped"], serde_json::json!(skipped));
     assert_eq!(snapshot(), before);
     repo.commit();
     report(repo.apk2(&["task", "check"], &[]), 0, "PASS");
@@ -766,4 +767,232 @@ fn sync_accepts_merged_copies_and_preserves_a_divergent_checkout() {
     let pass = report(sync(), 0, "PASS");
     assert_eq!(pass["before"], after);
     assert_eq!(pass["deleted"], serde_json::json!([]));
+}
+
+#[test]
+fn s5b_init_creates_gitignore_and_retains_an_existing_one() {
+    let repo = Repo::new();
+    let init = [
+        "init",
+        "--root",
+        repo.0.to_str().unwrap(),
+        "--identity",
+        "github.com/example/pilot",
+    ];
+    let created = report(repo.apk2(&init, &[]), 0, "PASS");
+    assert!(created["created"]
+        .as_array()
+        .unwrap()
+        .contains(&Value::from(".gitignore")));
+    let ignore = repo.0.join(".gitignore");
+    assert_eq!(
+        fs::read(&ignore).unwrap(),
+        b"__pycache__/\n*.pyc\n.DS_Store\n"
+    );
+    fs::write(&ignore, b"local-exclusion\n").unwrap();
+    let skipped = report(repo.apk2(&init, &[]), 0, "PASS");
+    assert!(skipped["skipped"]
+        .as_array()
+        .unwrap()
+        .contains(&Value::from(".gitignore")));
+    assert_eq!(fs::read(&ignore).unwrap(), b"local-exclusion\n");
+}
+
+#[test]
+fn s5b_hook_explains_rejected_proposal_pushes() {
+    use std::io::Write;
+    use std::process::Stdio;
+
+    let repo = Repo::new();
+    repo.policy(POLICY);
+    repo.commit();
+    let spec = "refs/apk2/proposals/unit:refs/heads/apk2/unit";
+    for (command, reason) in [
+        (format!("git push origin {spec} -f"), "force"),
+        (
+            format!("git push --force-with-lease origin {spec}"),
+            "force",
+        ),
+        (format!("git push origin +{spec}"), "force"),
+        (format!("git -C . push origin {spec}"), "global Git options"),
+        (
+            format!("git push origin {spec} --verbose"),
+            "extra words or options",
+        ),
+        (
+            format!("apk2 propose --proposal unit && git push origin {spec} 2>&1"),
+            "extra words or options",
+        ),
+    ] {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_apk2"))
+            .current_dir(&repo.0)
+            .args(["hook", "claude"])
+            .stdin(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child
+            .stdin
+            .take()
+            .unwrap()
+            .write_all(
+                serde_json::json!({"tool_name":"Bash","tool_input":{"command":command}})
+                    .to_string()
+                    .as_bytes(),
+            )
+            .unwrap();
+        let output = child.wait_with_output().unwrap();
+        assert_eq!(output.status.code(), Some(2), "{command}");
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert!(stderr.contains(reason), "{command}: {stderr}");
+        assert!(stderr.contains("git push origin refs/apk2/proposals/NAME:refs/heads/apk2/NAME"));
+        assert!(stderr.contains("as its own command without extra options"));
+    }
+}
+
+#[test]
+fn s5b_view_recovers_the_proposal_lifecycle_and_sync_preserves_ignored_cache() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let repo = Repo::new();
+    repo.git(&["config", "user.name", "Fixture"]);
+    repo.git(&["config", "user.email", "fixture@example.invalid"]);
+    let fixture = Repo::new();
+    let bare = fixture.0.join("origin.git");
+    let bare = bare.to_str().unwrap();
+    fixture.git(&["init", "--bare", bare]);
+    repo.git(&["remote", "set-url", "--push", "origin", bare]);
+    let alias = format!("url.{bare}.insteadOf=https://github.com/example/pilot.git");
+    let bin = fixture.0.join("bin");
+    fs::create_dir(&bin).unwrap();
+    let shim = bin.join("git");
+    fs::write(
+        &shim,
+        "#!/bin/sh\ncase \"$1\" in\n  fetch|ls-remote) test \"$APK2_TEST_NETWORK\" = local || { touch \"$APK2_TEST_MARKER\"; exit 99; }; exec \"$APK2_REAL_GIT\" -c \"$APK2_TEST_ALIAS\" \"$@\" ;;\nesac\nexec \"$APK2_REAL_GIT\" \"$@\"\n",
+    )
+    .unwrap();
+    fs::set_permissions(shim, fs::Permissions::from_mode(0o755)).unwrap();
+    let executable = Command::new("sh")
+        .args(["-c", "command -v git"])
+        .output()
+        .unwrap();
+    assert!(executable.status.success());
+    let executable = String::from_utf8(executable.stdout).unwrap();
+    let path = std::env::join_paths(
+        std::iter::once(bin).chain(std::env::split_paths(&std::env::var_os("PATH").unwrap())),
+    )
+    .unwrap();
+    let marker = fixture.0.join("network-attempt");
+    let call = |args: &[&str], network: &str| {
+        Command::new(env!("CARGO_BIN_EXE_apk2"))
+            .current_dir(&repo.0)
+            .args(args)
+            .env("PATH", &path)
+            .env("APK2_REAL_GIT", executable.trim())
+            .env("APK2_TEST_ALIAS", &alias)
+            .env("APK2_TEST_NETWORK", network)
+            .env("APK2_TEST_MARKER", &marker)
+            .output()
+            .unwrap()
+    };
+    let roots = [
+        "--root",
+        repo.0.to_str().unwrap(),
+        "--identity",
+        "github.com/example/pilot",
+    ];
+    let init = ["init"].into_iter().chain(roots).collect::<Vec<_>>();
+    report(call(&init, "disabled"), 0, "PASS");
+    let (header, hook) = POLICY.split_once("[hook]").unwrap();
+    repo.policy(&format!(
+        "{header}note = 'TASK.md'\naccepted_ref = 'refs/remotes/origin/main'\n[hook]{hook}{CHECK}"
+    ));
+    let note = repo.0.join("TASK.md");
+    let contents = fs::read_to_string(&note)
+        .unwrap()
+        .replace("Ask the owner for the first task.", "Implement and submit.");
+    fs::write(&note, &contents).unwrap();
+    repo.commit();
+    repo.git(&["push", "origin", "main:main"]);
+    let view = || {
+        let out = call(&["task", "view"], "disabled");
+        assert!(
+            out.status.success(),
+            "{}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(!marker.exists());
+        String::from_utf8(out.stdout).unwrap()
+    };
+    let proposal = "refs/apk2/proposals/unit";
+    let transfer = "refs/apk2/proposals/unit:refs/heads/apk2/unit";
+    let input = repo.0.join("input");
+    fs::write(&input, "proposed first\n").unwrap();
+    report(propose(&repo, "unit", "First", &[]), 0, "PASS");
+    let local = view();
+    assert!(local.contains("unit: local, worktree matches"));
+    assert!(local.contains("Transfer proposal unit with"));
+    repo.git(&["push", "origin", transfer]);
+    for name in ["zeta", "alpha"] {
+        repo.git(&[
+            "update-ref",
+            &format!("refs/apk2/proposals/{name}"),
+            proposal,
+        ]);
+    }
+    let several = view();
+    let action = several
+        .lines()
+        .find(|line| line.starts_with("Next action:"))
+        .unwrap();
+    assert!(
+        action.find("Transfer proposal alpha").unwrap()
+            < action.find("Transfer proposal zeta").unwrap()
+    );
+    assert!(!action.contains("Proposal unit is submitted"));
+    for name in ["zeta", "alpha"] {
+        repo.git(&["update-ref", "-d", &format!("refs/apk2/proposals/{name}")]);
+    }
+    let snapshot = || {
+        (
+            repo.git(&[
+                "for-each-ref",
+                "--format=%(refname) %(objectname) %(symref)",
+            ]),
+            repo.git(&["--no-optional-locks", "status", "--porcelain"]),
+            fs::read(repo.0.join(".git/index")).unwrap(),
+            fs::read(&note).unwrap(),
+            fs::read(&input).unwrap(),
+        )
+    };
+    let before = snapshot();
+    let transferred = view();
+    assert!(transferred.contains("unit: transferred, worktree matches"));
+    assert!(transferred.contains("Proposal unit is submitted and waits for the owner's review and merge. Do not submit it again."));
+    assert!(transferred.contains("Implement and submit."));
+    assert_eq!(view(), transferred);
+    assert_eq!(snapshot(), before);
+    println!("{transferred}");
+
+    fs::write(&input, "proposed second\n").unwrap();
+    report(propose(&repo, "unit", "Second", &["--revise"]), 0, "PASS");
+    assert!(view().contains("unit: remote-differs, worktree matches"));
+    fs::write(&input, "changed since proposal\n").unwrap();
+    assert!(view().contains("unit: remote-differs, worktree differs (input)"));
+    fs::write(&input, "proposed second\n").unwrap();
+    repo.git(&["push", "origin", transfer]);
+    repo.git(&["push", bare, &format!("{proposal}:refs/heads/main")]);
+    repo.git(&["-c", &alias, "fetch", "origin", "main"]);
+    let merged = view();
+    assert!(merged.contains("unit: merged"));
+    assert!(!merged.contains("worktree"));
+    assert!(merged.contains("Next action: Run `apk2 sync`."));
+    let cache = repo.0.join("__pycache__");
+    fs::create_dir(&cache).unwrap();
+    fs::write(cache.join("x.pyc"), b"cache").unwrap();
+    let sync = ["sync"].into_iter().chain(roots).collect::<Vec<_>>();
+    report(call(&sync, "local"), 0, "PASS");
+    assert_eq!(fs::read(cache.join("x.pyc")).unwrap(), b"cache");
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+    assert!(view().contains("Next action: Follow the note's next step."));
 }

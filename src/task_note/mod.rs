@@ -1,5 +1,7 @@
+mod edit;
 mod files;
 mod parse;
+mod proposal_state;
 
 use std::collections::BTreeMap;
 use std::ffi::{OsStr, OsString};
@@ -7,7 +9,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use self::files::{json_string, print_status, read_note, render_note, replace_note, update_note};
+use self::edit::Edit;
+use self::files::{json_string, print_status, read_note, render_note};
 use self::parse::validate;
 use crate::gate::{Failure, State};
 use crate::policy;
@@ -26,10 +29,7 @@ const NO_DECISION: [&str; 4] = ["none so far"; 4];
 enum Mode {
     Check(Option<String>),
     View(Option<String>),
-    Decide {
-        cells: [String; 4],
-        next: Option<String>,
-    },
+    Decide(Edit),
 }
 
 struct Request {
@@ -114,7 +114,7 @@ impl From<io::Error> for TaskError {
 enum TaskOutput {
     Checked,
     View(String),
-    Decision(usize),
+    Decision(Option<usize>),
 }
 
 pub fn command(mut args: impl Iterator<Item = OsString>, usage: &str) -> ExitCode {
@@ -152,6 +152,7 @@ pub fn command(mut args: impl Iterator<Item = OsString>, usage: &str) -> ExitCod
             ExitCode::SUCCESS
         }
         Ok(TaskOutput::Decision(line)) => {
+            let line = line.map_or_else(|| "null".to_owned(), |line| line.to_string());
             println!("{{\"state\":\"PASS\",\"note\":{note_json},\"decision_line\":{line}}}");
             ExitCode::SUCCESS
         }
@@ -190,7 +191,7 @@ fn parse_args(
     let action = action.and_then(OsStr::to_str).ok_or_else(invalid)?;
     let extra: &[&str] = match action {
         "check" | "view" => &["--accepted-at"],
-        "decide" => &["--decision", "--reason", "--by", "--evidence", "--next"],
+        "decide" => edit::OPTIONS,
         _ => return Err(invalid()),
     };
     let mut options = BTreeMap::new();
@@ -217,15 +218,7 @@ fn parse_args(
     };
     let identity = text("--identity")?;
     let mode = if action == "decide" {
-        Mode::Decide {
-            cells: [
-                text("--decision")?.ok_or_else(invalid)?,
-                text("--reason")?.ok_or_else(invalid)?,
-                text("--by")?.ok_or_else(invalid)?,
-                text("--evidence")?.ok_or_else(invalid)?,
-            ],
-            next: text("--next")?,
-        }
+        Mode::Decide(Edit::parse(text, invalid)?)
     } else {
         let accepted = text("--accepted-at")?;
         if action == "check" {
@@ -309,7 +302,8 @@ fn execute(
             )?;
             let relative: PathBuf = path.components().collect();
             let accepted = git.note_at(&commit, &relative)?.unwrap_or_default();
-            let view = render_note(&note, path, &accepted);
+            let mut view = proposal_state::render(&git, &commit)?;
+            view.push_str(&render_note(&note, path, &accepted));
             let size = view.chars().count();
             if size > VIEW_LIMIT {
                 return Err(Failure::blocked(format!(
@@ -320,19 +314,7 @@ fn execute(
             }
             Ok(TaskOutput::View(view))
         }
-        Mode::Decide { cells, next } => {
-            let updated = update_note(&source, &note, cells, next.as_deref())?;
-            let checked = validate(&updated)?;
-            let line = checked
-                .decisions
-                .last()
-                .expect("validated decision table")
-                .line
-                .number;
-            replace_note(root, path, &source, &updated, &metadata)?;
-            validate(&read_note(root, path)?.0)?;
-            Ok(TaskOutput::Decision(line))
-        }
+        Mode::Decide(edit) => edit.apply(root, path, &source, &note, &metadata),
     }
 }
 
