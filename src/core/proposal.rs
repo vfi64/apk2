@@ -1,6 +1,11 @@
-use crate::gate::{self, Failure, Report, State};
-use crate::repository::Git;
-use crate::task_note;
+use std::path::{Path, PathBuf};
+
+use crate::core::gate::{self, Report};
+use crate::core::outcome::{Failure, State};
+use crate::core::policy::Policy;
+use crate::core::repository::Git;
+
+type ChangedNote = fn(&Path, &Git<'_>, &str, &Policy) -> Result<Option<(PathBuf, String)>, Failure>;
 
 pub struct Request {
     pub source: String,
@@ -17,6 +22,7 @@ pub struct Receipt {
 pub fn run(
     mut gate_request: gate::Request,
     request: Request,
+    changed_note: ChangedNote,
 ) -> Result<(Report, Option<Receipt>, bool), Failure> {
     let workspace = gate::resolve(&gate_request)?;
     let git = workspace.git();
@@ -46,9 +52,7 @@ pub fn run(
         None
     };
     let note = match &workspace.policy {
-        Some(policy) => {
-            task_note::changed_note(&workspace.root, &git, &workspace.base, &policy.policy)?
-        }
+        Some(policy) => changed_note(&workspace.root, &git, &workspace.base, &policy.policy)?,
         None => None,
     };
     if let Some((path, _)) = &note {

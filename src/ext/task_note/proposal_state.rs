@@ -1,7 +1,7 @@
 use std::fmt::Write as _;
 use std::io;
 
-use crate::repository::Git;
+use crate::core::repository::Git;
 
 pub(super) fn render(git: &Git<'_>, accepted: &str) -> io::Result<String> {
     let mut view = String::from("apk2 state (remote state as of the last fetch or push)\n");

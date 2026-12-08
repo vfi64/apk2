@@ -6,8 +6,8 @@ use std::process::ExitCode;
 
 use serde::Deserialize;
 
-use crate::policy;
-use crate::repository::{github_identity, is_git_push, Git};
+use crate::core::policy;
+use crate::core::repository::{github_identity, is_git_push, Git};
 
 #[derive(Deserialize)]
 struct Event {

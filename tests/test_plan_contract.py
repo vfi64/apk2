@@ -20,6 +20,13 @@ class PlanContractTests(unittest.TestCase):
             "Publish a new edition under a new filename and hash instead.",
         )
 
+    def test_fourth_constitution_matches_approved_bytes(self):
+        path = PLAN_DIRECTORY / "VERFASSUNG_FASSUNG_4.md"
+        self.assertEqual(
+            hashlib.sha256(path.read_bytes()).hexdigest(),
+            "f5f87a289b825a76447d9d8127fe4b7ad2ce6000a0a83047230ee87676ab48a1",
+        )
+
     def test_public_plan_files_exclude_named_repositories(self):
         for path in sorted(PLAN_DIRECTORY.rglob("*")):
             if not path.is_file():

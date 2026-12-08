@@ -3,8 +3,8 @@ use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::process::ExitCode;
 
-use crate::gate::{Failure, State};
-use crate::repository::{Git, DEFAULT_HOOK_ALLOW, DEFAULT_HOOK_DENY};
+use crate::core::outcome::{Failure, State};
+use crate::core::repository::{Git, DEFAULT_HOOK_ALLOW, DEFAULT_HOOK_DENY};
 
 const NOTE: &str = "# Task\n\n## Goal and acceptance\n- Record a verifiable acceptance criterion.\n\n## Decisions\n| Decision | Reason | Decided by | Evidence |\n| --- | --- | --- | --- |\n| none so far | none so far | none so far | none so far |\n\n## Scope of approval\nAllowed:\n- Inspect the repository and ask for approval.\nNot allowed:\n- Merge a pull request.\n\n## Next step\n- Ask the owner for the first task.\n";
 const RULES: &str = "# Agent rules\n\n- Start with `apk2 task view`.\n- Record each owner decision as it is made with `apk2 task decide`.\n- Submit changes only through `apk2 propose`.\n- Transfer a proposal only with `git push origin refs/apk2/proposals/NAME:refs/heads/apk2/NAME`.\n- Leave merges to the owner.\n- Write the next step without a pull request number.\n- To change an open proposal, use `apk2 propose --revise` with the same name.\n- After the owner merges, run `apk2 sync` before further work.\n- The `apk2 state` section of `apk2 task view` takes precedence over the note's next step.\n- When an owner decision replaces an earlier one, use `apk2 task decide --supersedes LINE`.\n- After `apk2 sync`, set the next step with `apk2 task decide --next` before further work.\n";
@@ -41,7 +41,7 @@ fn run(
     created: &mut Vec<&'static str>,
     skipped: &mut Vec<&'static str>,
 ) -> Result<(), Failure> {
-    let (root, identity) = crate::gate::workspace_args(args, usage)?;
+    let (root, identity) = crate::core::args::workspace_args(args, usage)?;
     let git = Git::new(&root);
     let mut policy = format!(
         "schema = 1\nidentity = {}\nnote = \"TASK.md\"\n",
