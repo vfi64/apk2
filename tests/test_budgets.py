@@ -40,13 +40,38 @@ class BudgetTests(unittest.TestCase):
 
     def test_core_and_total_source_are_bounded(self):
         counts = {p: len(p.read_bytes().splitlines()) for p in SOURCE.rglob("*.rs")}
-        self.assertLessEqual(sum(count for path, count in counts.items() if path.name != "main.rs"), 3000)
+        core = sum(count for path, count in counts.items() if path != SOURCE / "main.rs")
+        self.assertLessEqual(core, 5000)
         self.assertLessEqual(sum(counts.values()), 10000)
 
-    def test_git_mutation_literals_only_in_repository_module(self):
-        repository = SOURCE / "repository.rs"
-        self.assertIn("write-tree", repository.read_text(encoding="utf-8"))
+    def test_each_source_file_is_bounded(self):
         for path in sorted(SOURCE.rglob("*.rs")):
-            if path != repository:
+            relative = path.relative_to(ROOT)
+            with self.subTest(path=relative):
+                count = len(path.read_bytes().splitlines())
+                self.assertLessEqual(count, 500, f"{relative} has {count} lines")
+
+    def test_git_mutation_literals_only_in_repository_module(self):
+        repository = SOURCE / "repository"
+        self.assertTrue(
+            any(
+                '"write-tree"' in path.read_text(encoding="utf-8")
+                for path in repository.rglob("*.rs")
+            ),
+            'Expected "write-tree" under src/repository/',
+        )
+        for path in sorted(SOURCE.rglob("*.rs")):
+            if not path.is_relative_to(repository):
                 with self.subTest(path=path.relative_to(ROOT)):
                     self.assertIsNone(MUTATION.search(path.read_text(encoding="utf-8")))
+
+    def test_budget_exception_is_recorded(self):
+        exception = ROOT / "docs" / "plan" / "BUDGET_AUSNAHMEN.md"
+        self.assertTrue(exception.is_file(), f"Missing {exception.relative_to(ROOT)}")
+        self.assertTrue(
+            any(
+                all(token in line for token in ("Kern-Code", "5.000", "2026-12-08"))
+                for line in exception.read_text(encoding="utf-8").splitlines()
+            ),
+            "Missing the 2026-12-08 exception for a 5.000-line Kern-Code budget",
+        )
