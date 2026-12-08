@@ -1,19 +1,14 @@
-mod blob_batch;
-mod gate;
-mod hook;
-mod init;
-mod policy;
-mod proposal;
-mod repository;
-mod scratch;
-mod sync;
-mod task_note;
+mod core;
+mod ext;
 
 use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use gate::{Failure, Report, Request, State};
+use crate::core::gate::{self, Report, Request};
+use crate::core::outcome::{Failure, State};
+use crate::core::proposal;
+use crate::ext::{hook, init, sync, task_note};
 
 const COMMANDS: &[&str] = &[
     "gate",
@@ -150,7 +145,7 @@ fn main() -> ExitCode {
     let is_proposal = command.as_ref().is_some_and(|value| value == "propose");
     let result = if is_proposal || command.as_ref().is_some_and(|value| value == "gate") {
         request(args, is_proposal).and_then(|(request, proposal)| match proposal {
-            Some(proposal) => proposal::run(request, proposal),
+            Some(proposal) => proposal::run(request, proposal, task_note::changed_note),
             None => gate::run(request).map(|report| (report, None, false)),
         })
     } else {

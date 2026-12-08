@@ -4,7 +4,7 @@ use std::path::Path;
 use super::files::{read_note, replace_note};
 use super::parse::validate;
 use super::{Note, TaskError, TaskOutput, Violation, DECISIONS, NEXT, NO_DECISION};
-use crate::gate::Failure;
+use crate::core::outcome::Failure;
 
 pub(super) const OPTIONS: &[&str] = &[
     "--decision",

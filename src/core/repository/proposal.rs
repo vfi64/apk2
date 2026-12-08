@@ -7,7 +7,7 @@ use std::path::{Component, Path, PathBuf};
 use std::process::Stdio;
 
 use super::{nul_entries, object_id, Git};
-use crate::blob_batch::BlobBatch;
+use crate::core::blob_batch::BlobBatch;
 
 impl<'a> Git<'a> {
     pub fn create_commit(&self, tree: &str, parent: &str, message: &str) -> io::Result<String> {

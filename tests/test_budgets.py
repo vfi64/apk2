@@ -40,8 +40,11 @@ class BudgetTests(unittest.TestCase):
 
     def test_core_and_total_source_are_bounded(self):
         counts = {p: len(p.read_bytes().splitlines()) for p in SOURCE.rglob("*.rs")}
-        core = sum(count for path, count in counts.items() if path != SOURCE / "main.rs")
-        self.assertLessEqual(core, 5000)
+        core = sum(count for path, count in counts.items() if path.is_relative_to(SOURCE / "core"))
+        ext = sum(count for path, count in counts.items() if path.is_relative_to(SOURCE / "ext"))
+        self.assertLessEqual(core, 2500)
+        self.assertLessEqual(ext, 2500)
+        self.assertLessEqual(core + ext, 5000)
         self.assertLessEqual(sum(counts.values()), 10000)
 
     def test_each_source_file_is_bounded(self):
@@ -52,13 +55,13 @@ class BudgetTests(unittest.TestCase):
                 self.assertLessEqual(count, 500, f"{relative} has {count} lines")
 
     def test_git_mutation_literals_only_in_repository_module(self):
-        repository = SOURCE / "repository"
+        repository = SOURCE / "core" / "repository"
         self.assertTrue(
             any(
                 '"write-tree"' in path.read_text(encoding="utf-8")
                 for path in repository.rglob("*.rs")
             ),
-            'Expected "write-tree" under src/repository/',
+            'Expected "write-tree" under src/core/repository/',
         )
         for path in sorted(SOURCE.rglob("*.rs")):
             if not path.is_relative_to(repository):

@@ -3,10 +3,11 @@ use std::process::ExitCode;
 
 use serde_json::{json, Value};
 
-use crate::gate::{workspace_args, Failure, State};
-use crate::policy;
-use crate::repository::Git;
-use crate::scratch::Scratch;
+use crate::core::args::workspace_args;
+use crate::core::outcome::{Failure, State};
+use crate::core::policy;
+use crate::core::repository::Git;
+use crate::core::scratch::Scratch;
 
 pub fn command(args: impl Iterator<Item = OsString>, usage: &str) -> ExitCode {
     let (value, code) = match run(args, usage) {

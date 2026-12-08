@@ -12,9 +12,9 @@ use std::process::ExitCode;
 use self::edit::Edit;
 use self::files::{json_string, print_status, read_note, render_note};
 use self::parse::validate;
-use crate::gate::{Failure, State};
-use crate::policy;
-use crate::repository::{github_identity, Git};
+use crate::core::outcome::{Failure, State};
+use crate::core::policy;
+use crate::core::repository::{github_identity, Git};
 
 const DEFAULT_ACCEPTED: &str = "refs/remotes/origin/HEAD";
 const VIEW_LIMIT: usize = 16_000;

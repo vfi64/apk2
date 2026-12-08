@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 
 use super::parse::{decision_rows, sections};
 use super::{Note, Violation, DECISIONS, GOAL, NEXT, NO_DECISION};
-use crate::gate::{is_relative_repo_path, Failure};
+use crate::core::args::is_relative_repo_path;
+use crate::core::outcome::Failure;
 
 fn checked_file(root: &Path, note: &Path) -> Result<(PathBuf, Metadata), Failure> {
     if !is_relative_repo_path(note) {

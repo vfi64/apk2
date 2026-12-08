@@ -2,8 +2,9 @@ use std::path::Path;
 
 use serde::Deserialize;
 
-use crate::gate::{is_relative_repo_path, Failure};
-use crate::repository::Git;
+use crate::core::args::is_relative_repo_path;
+use crate::core::outcome::Failure;
+use crate::core::repository::Git;
 
 const PATH: &str = ".apk2/policy.toml";
 
