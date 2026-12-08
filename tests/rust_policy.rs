@@ -1053,3 +1053,6 @@ fn s5b_view_recovers_the_proposal_lifecycle_and_sync_preserves_ignored_cache() {
     assert_eq!(repo.git(&["status", "--porcelain"]), "");
     assert!(view().contains("Next action: Follow the note's next step."));
 }
+
+#[path = "rust_policy/s6.rs"]
+mod s6;
