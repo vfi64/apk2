@@ -1,6 +1,6 @@
 # apk2 acceptance examples
 
-[Project website](https://vfi64.github.io/apk2/) · [Downloads](https://github.com/vfi64/apk2/releases/tag/v0.4.0)
+[Project website](https://vfi64.github.io/apk2/) · [Downloads](https://github.com/vfi64/apk2/releases/tag/v0.5.0)
 
 This repository contains the first Rust implementation of the local candidate
 gate and proposal workflow, plus eleven Python reference examples. Both test
@@ -45,11 +45,16 @@ commit or remote operation and does not authenticate owner approval.
 Run `cargo test --release --locked` to exercise the compiled CLI in fresh
 repositories. The CI matrix runs these tests on macOS and Linux.
 
-Download the tagged binary for your platform from the [apk2 release page](https://github.com/vfi64/apk2/releases/tag/v0.4.0). Use the accompanying
-[installation guide](https://github.com/vfi64/apk2/releases/download/v0.4.0/INSTALL.md)
+Download the tagged binary for your platform from the [apk2 release page](https://github.com/vfi64/apk2/releases/tag/v0.5.0). Use the accompanying
+[installation guide](https://github.com/vfi64/apk2/releases/download/v0.5.0/INSTALL.md)
 and SHA-256 checksums to verify and unpack it. `SOURCE_COMMIT` records the
 checkout used to build the binary. The CI also provides short-lived artifacts
 from individual runs.
+
+**New in v0.5.0.** `apk2 sync` archives merged proposals, and `apk2 task view`
+shows “waits for the owner's next task” when the accepted task note has not
+changed. `--by` accepts only the owner login or `agent`; agent assumptions are
+marked in the task view.
 
 ## Local commit proposal
 
