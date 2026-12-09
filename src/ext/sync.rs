@@ -73,5 +73,7 @@ fn run(args: impl Iterator<Item = OsString>, usage: &str) -> Result<Value, Failu
         return Err(Failure::blocked("checkout changed while preparing sync"));
     }
     let refs = git.sync_install(&branch, &accepted, &before, tracking.as_deref(), &after)?;
-    Ok(json!({"state":"PASS","before":before,"after":after,"deleted":refs.0,"unmerged":refs.1}))
+    Ok(
+        json!({"state":"PASS","before":before,"after":after,"deleted":refs.deleted,"archived":refs.archived,"unmerged":refs.unmerged}),
+    )
 }

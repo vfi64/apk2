@@ -9,6 +9,12 @@ use std::process::Stdio;
 
 use super::{nul_entries, split_entry, Git};
 
+pub struct SyncedRefs {
+    pub deleted: Vec<String>,
+    pub archived: Vec<String>,
+    pub unmerged: Vec<String>,
+}
+
 impl<'a> Git<'a> {
     pub fn sync_conflicts(&self, before: &str, after: &str) -> io::Result<Vec<String>> {
         let expected = self.output(
@@ -121,7 +127,7 @@ impl<'a> Git<'a> {
         before: &str,
         tracking: Option<&str>,
         after: &str,
-    ) -> io::Result<(Vec<String>, Vec<String>)> {
+    ) -> io::Result<SyncedRefs> {
         let mut updates =
             format!("start\noption no-deref\nupdate {branch} {after} {before}\noption no-deref\n");
         match tracking {
@@ -137,6 +143,7 @@ impl<'a> Git<'a> {
             "for-each-ref",
         )?;
         let mut deleted = Vec::new();
+        let mut archived = Vec::new();
         let mut unmerged = Vec::new();
         for line in std::str::from_utf8(&proposals)
             .map_err(io::Error::other)?
@@ -148,6 +155,12 @@ impl<'a> Git<'a> {
             };
             if fields.next().is_none() && self.is_ancestor(oid, after)? {
                 updates.push_str(&format!("option no-deref\ndelete {name} {oid}\n"));
+                let suffix = name
+                    .strip_prefix("refs/apk2/proposals/")
+                    .ok_or_else(|| io::Error::other("invalid proposal ref"))?;
+                let archive = format!("refs/apk2/merged/{suffix}");
+                updates.push_str(&format!("option no-deref\nupdate {archive} {oid}\n"));
+                archived.push(archive);
                 deleted.push(name.to_owned());
             } else {
                 unmerged.push(name.to_owned());
@@ -186,6 +199,10 @@ impl<'a> Git<'a> {
         if !self.checkout_status(&["--no-renames"])?.is_empty() {
             return Err(io::Error::other("checkout is still dirty after sync"));
         }
-        Ok((deleted, unmerged))
+        Ok(SyncedRefs {
+            deleted,
+            archived,
+            unmerged,
+        })
     }
 }

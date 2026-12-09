@@ -94,6 +94,12 @@ struct Note<'a> {
     next: Item<'a>,
 }
 
+struct Location {
+    root: PathBuf,
+    note: PathBuf,
+    policy: Option<policy::Policy>,
+}
+
 enum TaskError {
     Invalid(Vec<Violation>),
     Failure(Failure),
@@ -131,7 +137,7 @@ pub fn command(mut args: impl Iterator<Item = OsString>, usage: &str) -> ExitCod
     let location = locate(&request);
     let note_path = location
         .as_ref()
-        .map(|(_, note, _)| note)
+        .map(|location| &location.note)
         .ok()
         .or(request.note.as_ref());
     let note_name = note_path.map(|path| path.to_string_lossy().into_owned());
@@ -140,9 +146,8 @@ pub fn command(mut args: impl Iterator<Item = OsString>, usage: &str) -> ExitCod
         .map_or_else(|| "null".to_owned(), json_string);
     match location
         .map_err(TaskError::from)
-        .and_then(|(root, note, accepted)| {
-            execute(&request.mode, &root, &note, accepted.as_deref())
-        }) {
+        .and_then(|location| execute(&request.mode, &location))
+    {
         Ok(TaskOutput::Checked) => {
             print_status("PASS", &note_json, false, &[]);
             ExitCode::SUCCESS
@@ -235,7 +240,7 @@ fn parse_args(
     })
 }
 
-fn locate(request: &Request) -> Result<(PathBuf, PathBuf, Option<String>), Failure> {
+fn locate(request: &Request) -> Result<Location, Failure> {
     let explicit = request
         .root
         .as_ref()
@@ -275,15 +280,20 @@ fn locate(request: &Request) -> Result<(PathBuf, PathBuf, Option<String>), Failu
         .ok_or_else(|| {
             Failure::blocked("pass --note or configure note in .apk2/policy.toml at HEAD")
         })?;
-    Ok((root, note, loaded.and_then(|policy| policy.accepted_ref)))
+    Ok(Location {
+        root,
+        note,
+        policy: loaded,
+    })
 }
 
-fn execute(
-    mode: &Mode,
-    root: &Path,
-    path: &Path,
-    accepted: Option<&str>,
-) -> Result<TaskOutput, TaskError> {
+fn execute(mode: &Mode, location: &Location) -> Result<TaskOutput, TaskError> {
+    let root = &location.root;
+    let path = &location.note;
+    let accepted = location
+        .policy
+        .as_ref()
+        .and_then(|p| p.accepted_ref.as_deref());
     let (source, metadata) = read_note(root, path)?;
     let note = validate(&source)?;
     let git = Git::new(root);
@@ -301,9 +311,12 @@ fn execute(
                 revision.as_deref().or(accepted).unwrap_or(DEFAULT_ACCEPTED),
             )?;
             let relative: PathBuf = path.components().collect();
-            let accepted = git.note_at(&commit, &relative)?.unwrap_or_default();
-            let mut view = proposal_state::render(&git, &commit)?;
-            view.push_str(&render_note(&note, path, &accepted));
+            let accepted = git.note_at(&commit, &relative)?;
+            let (text, unmerged) =
+                render_note(&note, path, accepted.as_deref().unwrap_or_default());
+            let mut view =
+                proposal_state::render(&git, &commit, &relative, accepted.as_deref(), unmerged)?;
+            view.push_str(&text);
             let size = view.chars().count();
             if size > VIEW_LIMIT {
                 return Err(Failure::blocked(format!(
@@ -314,7 +327,21 @@ fn execute(
             }
             Ok(TaskOutput::View(view))
         }
-        Mode::Decide(edit) => edit.apply(root, path, &source, &note, &metadata),
+        Mode::Decide(edit) => {
+            if let Edit::Decision { cells, .. } = edit {
+                let owner = location
+                    .policy
+                    .as_ref()
+                    .and_then(|p| p.identity.split('/').nth(1));
+                if cells[2] != "agent" && Some(cells[2].as_str()) != owner {
+                    return Err(Failure::blocked(
+                        "--by must be the exact owner login from the committed policy or agent",
+                    )
+                    .into());
+                }
+            }
+            edit.apply(root, path, &source, &note, &metadata)
+        }
     }
 }
 

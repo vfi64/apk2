@@ -132,7 +132,7 @@ pub(super) fn json_string(value: &str) -> String {
     json
 }
 
-pub(super) fn render_note(note: &Note<'_>, path: &Path, accepted: &str) -> String {
+pub(super) fn render_note(note: &Note<'_>, path: &Path, accepted: &str) -> (String, usize) {
     let mut ignored = Vec::new();
     let accepted_sections = sections(accepted, &mut ignored);
     let accepted_rows = decision_rows(&accepted_sections[1], &mut ignored);
@@ -152,15 +152,26 @@ pub(super) fn render_note(note: &Note<'_>, path: &Path, accepted: &str) -> Strin
     if let Some(row) = note.decisions.iter().find(|row| row.cells == NO_DECISION) {
         append(row.line.number, DECISIONS, "none so far");
     }
+    let mut unmerged_assumptions = 0;
     for (status, wanted) in [("accepted", true), ("proposed", false)] {
         for row in &note.decisions {
             if row.cells != NO_DECISION && accepted.contains(&row.cells) == wanted {
-                append(row.line.number, status, &row.cells.join(" | "));
+                let label = if row.cells[2] == "agent" {
+                    if wanted {
+                        "accepted [agent assumption]"
+                    } else {
+                        unmerged_assumptions += 1;
+                        "proposed [agent assumption]"
+                    }
+                } else {
+                    status
+                };
+                append(row.line.number, label, &row.cells.join(" | "));
             }
         }
     }
     for goal in &note.goals {
         append(goal.line.number, GOAL, goal.text);
     }
-    view
+    (view, unmerged_assumptions)
 }

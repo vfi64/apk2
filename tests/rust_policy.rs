@@ -540,7 +540,7 @@ fn propose_carries_valid_changed_notes_and_rejects_invalid_notes() {
                 "--reason",
                 "Ready",
                 "--by",
-                "Owner",
+                "example",
                 "--evidence",
                 "Review",
             ],
@@ -552,7 +552,7 @@ fn propose_carries_valid_changed_notes_and_rejects_invalid_notes() {
     assert_eq!(value["note_included"], true);
     assert!(repo
         .git(&["show", "refs/apk2/proposals/changed:TASK.md"])
-        .contains("| Go | Ready | Owner | Review |"));
+        .contains("| Go | Ready | example | Review |"));
 
     fs::write(repo.0.join("TASK.md"), "## Incomplete\n").unwrap();
     let output = propose(&repo, "invalid", "Edit", &[]);
@@ -1051,7 +1051,7 @@ fn s5b_view_recovers_the_proposal_lifecycle_and_sync_preserves_ignored_cache() {
     report(call(&sync, "local"), 0, "PASS");
     assert_eq!(fs::read(cache.join("x.pyc")).unwrap(), b"cache");
     assert_eq!(repo.git(&["status", "--porcelain"]), "");
-    assert!(view().contains("Next action: Follow the note's next step."));
+    assert!(view().contains("The task waits for the owner's next task."));
 }
 
 #[path = "rust_policy/s6.rs"]
