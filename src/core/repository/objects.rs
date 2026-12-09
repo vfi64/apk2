@@ -32,6 +32,13 @@ impl<'a> Git<'a> {
     }
 
     pub fn note_at(&self, commit: &str, path: &Path) -> io::Result<Option<String>> {
+        self.note_bytes_at(commit, path)?
+            .map(String::from_utf8)
+            .transpose()
+            .map_err(io::Error::other)
+    }
+
+    pub fn note_bytes_at(&self, commit: &str, path: &Path) -> io::Result<Option<Vec<u8>>> {
         let entry = self.output(
             self.command()
                 .args([
@@ -51,8 +58,6 @@ impl<'a> Git<'a> {
         let mut object = OsString::from(format!("{commit}:"));
         object.push(path);
         let contents = self.output(self.command().arg("show").arg(object), "show")?;
-        String::from_utf8(contents)
-            .map(Some)
-            .map_err(io::Error::other)
+        Ok(Some(contents))
     }
 }

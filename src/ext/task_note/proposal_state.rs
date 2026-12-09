@@ -1,9 +1,16 @@
 use std::fmt::Write as _;
 use std::io;
+use std::path::Path;
 
 use crate::core::repository::Git;
 
-pub(super) fn render(git: &Git<'_>, accepted: &str) -> io::Result<String> {
+pub(super) fn render(
+    git: &Git<'_>,
+    accepted: &str,
+    path: &Path,
+    accepted_note: Option<&str>,
+    unmerged_assumptions: usize,
+) -> io::Result<String> {
     let mut view = String::from("apk2 state (remote state as of the last fetch or push)\n");
     let mut pending_transfer = Vec::new();
     let mut submitted = Vec::new();
@@ -50,10 +57,34 @@ pub(super) fn render(git: &Git<'_>, accepted: &str) -> io::Result<String> {
     } else if !merged.is_empty() {
         format!("Run `apk2 sync`. Merged proposals: {}.", merged.join(", "))
     } else {
-        "Follow the note's next step.".to_owned()
+        archived_action(git, path, accepted_note, &mut view)?
     };
+    if unmerged_assumptions > 0 {
+        writeln!(view, "Unmerged agent assumptions: {unmerged_assumptions}. The owner confirms them by merging.").expect("writing to String");
+    }
     writeln!(view, "Next action: {actions}\n").expect("writing to String");
     Ok(view)
+}
+
+fn archived_action(
+    git: &Git<'_>,
+    path: &Path,
+    accepted_note: Option<&str>,
+    view: &mut String,
+) -> io::Result<String> {
+    let follow = "Follow the note's next step.";
+    let Some(note) = accepted_note else {
+        return Ok(follow.to_owned());
+    };
+    let Some((name, commit)) = git.archived_proposals()?.into_iter().next() else {
+        return Ok(follow.to_owned());
+    };
+    if git.note_bytes_at(&commit, path)?.as_deref() != Some(note.as_bytes()) {
+        return Ok(follow.to_owned());
+    }
+    let name = name.escape_debug();
+    writeln!(view, "- {name}: merged and synced ({commit})").expect("writing to String");
+    Ok(format!("Proposal {name} is merged. The note has not changed since. The task waits for the owner's next task. Do not start new work and do not edit the note."))
 }
 
 fn transfer_action(name: &str, revised: bool) -> String {

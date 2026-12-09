@@ -30,7 +30,7 @@ const SYNC_USAGE: &str = "usage: apk2 sync --root ROOT --identity github.com/OWN
 
 const HOOK_USAGE: &str = "usage: apk2 hook claude";
 
-const TASK_USAGE: &str = "usage: apk2 task check [--root ROOT] [--identity github.com/OWNER/REPO] [--note PATH] [--accepted-at REF]\n       apk2 task view [--root ROOT] [--identity github.com/OWNER/REPO] [--note PATH] [--accepted-at REF]\n       apk2 task decide [--root ROOT] [--identity github.com/OWNER/REPO] [--note PATH] (--decision TEXT --reason TEXT --by NAME --evidence TEXT [--supersedes LINE] [--next TEXT] | --next TEXT)";
+const TASK_USAGE: &str = "usage: apk2 task check [--root ROOT] [--identity github.com/OWNER/REPO] [--note PATH] [--accepted-at REF]\n       apk2 task view [--root ROOT] [--identity github.com/OWNER/REPO] [--note PATH] [--accepted-at REF]\n       apk2 task decide [--root ROOT] [--identity github.com/OWNER/REPO] [--note PATH] (--decision TEXT --reason TEXT --by OWNER_LOGIN|agent --evidence TEXT [--supersedes LINE] [--next TEXT] | --next TEXT)";
 
 fn request(
     mut args: impl Iterator<Item = OsString>,

@@ -118,9 +118,10 @@ Index entries hidden from normal status checking also block sync. Ignored
 files stay in place, and an update that would replace one is blocked.
 
 On `PASS`, `sync` advances the local branch and its tracking ref, updates the
-worktree and index, and reports the old and new commit IDs. It lists removed
-local proposal refs under `deleted` and retained proposal refs under
-`unmerged`. The remote operation is a read.
+worktree and index, and reports the old and new commit IDs. In the same ref transaction it moves each merged local proposal from
+`refs/apk2/proposals/NAME` to `refs/apk2/merged/NAME`, replacing any previous
+archive of that name. The JSON lists the source refs under `deleted`, the archive
+refs under `archived` and the remaining proposal refs under `unmerged`. The remote operation is a read.
 
 ## Committed policy and initialization
 
@@ -128,7 +129,10 @@ Run `apk2 init --root ROOT --identity github.com/OWNER/REPO` from the target
 worktree. It creates any missing `.apk2/policy.toml`, `TASK.md`,
 `.apk2/AGENT_RULES.md`, `.claude/settings.json` and `.gitignore`.
 The generated `.gitignore` covers `__pycache__/`, `*.pyc` and `.DS_Store`.
-Existing files are skipped.
+Existing files are skipped. To adopt the 0.5.0 rules in an existing repository,
+submit an owner proposal for `.apk2/AGENT_RULES.md`. Replace the instruction to
+edit the next step after sync with the rule to use the owner's login for owner
+decisions and `--by agent` for the agent's own assumptions.
 Point the agent's `AGENTS.md` or `CLAUDE.md` to `.apk2/AGENT_RULES.md`. The owner
 configures at least one check and commits the initial setup. For example:
 
@@ -192,7 +196,7 @@ accepts the proposed commit.
 ```sh
 apk2 init --root "$PWD" --identity github.com/owner/repo
 apk2 task check
-apk2 task decide --decision "Run the pilot" --reason "Fixture ready" --by Owner --evidence "Review 42" --next "Review the proposal"
+apk2 task decide --decision "Run the pilot" --reason "Fixture ready" --by owner --evidence "Review 42" --next "Review the proposal"
 apk2 propose --root "$PWD" --identity github.com/owner/repo --base "$(git rev-parse HEAD)" --source-ref refs/heads/main --proposal pilot --message "Pilot change" --path TASK.md --path record.txt
 git push origin refs/apk2/proposals/pilot:refs/heads/apk2/pilot
 apk2 task view
@@ -210,7 +214,7 @@ apk2 task check --root "$PWD" --identity github.com/OWNER/REPO --note TASK.md
 apk2 task view --root "$PWD" --identity github.com/OWNER/REPO --note TASK.md
 apk2 task decide --root "$PWD" --identity github.com/OWNER/REPO --note TASK.md \
   --decision "Run the pilot locally" --reason "Keep review with the owner" \
-  --by "Owner" --evidence "Review comment 42" --next "Run the fixture checks"
+  --by "owner" --evidence "Review comment 42" --next "Run the fixture checks"
 ```
 
 The note uses these sections, once each and in order.
@@ -241,7 +245,11 @@ compares the changed paths with the worktree and shows up to five differences.
 `remote-differs` suggests pushing the pending revision to update the open pull
 request. The `Next action` takes precedence over the next step in the note.
 The remote state reflects the last fetch or push. The command reads local Git
-data and leaves the checkout as it is.
+data and leaves the checkout as it is. When no proposal is open, it compares
+the accepted note with the note in the newest archived proposal (highest
+committer date, then name in ascending order). If the bytes match, the state
+is `merged and synced`: wait for the owner's next task and leave the note
+alone. Once the owner changes the accepted note, follow its next step.
 
 `view` emits a deterministic view with the note path and line for each item.
 Decisions present at `--accepted-at REF` are `accepted`. Other decisions are
@@ -251,7 +259,12 @@ Decisions present at `--accepted-at REF` are `accepted`. Other decisions are
 view over 16,000 characters returns `BLOCKED` with no partial view.
 
 `decide` records the decision in the working copy and optionally replaces the
-next step. It emits JSON with `state`, `note`, and `decision_line`. Use
+next step. For both new and replacement decisions, use the exact owner login
+from the committed policy identity for what the owner said, or `--by agent`
+for your own assumptions. Other authors are blocked before writing the note.
+Existing rows retain their validity. The view marks agent rows with
+`[agent assumption]` and counts proposed assumptions until the owner confirms
+them by merging. It emits JSON with `state`, `note`, and `decision_line`. Use
 `--supersedes LINE` with all four decision fields to replace a decision at
 the line reported by `task view`. Use `--next TEXT` on its own to update
 only the next step. In that case `decision_line` is null. The decision

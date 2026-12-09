@@ -15,7 +15,7 @@ const DECISION: [&str; 8] = [
     "--reason",
     "Owner selected it",
     "--by",
-    "Owner",
+    "vfi64",
     "--evidence",
     "Session 1",
 ];
@@ -25,6 +25,16 @@ struct Repo(PathBuf);
 impl Repo {
     fn new() -> Self {
         Self::new_in(&std::env::temp_dir())
+    }
+
+    fn with_owner_policy() -> Self {
+        let repo = Self::new();
+        fs::create_dir(repo.0.join(".apk2")).unwrap();
+        fs::write(repo.0.join(".apk2/policy.toml"),
+            "schema = 1\nidentity = 'github.com/vfi64/apk2'\nprotected = []\n[hook]\ndeny = []\nallow = []\n").unwrap();
+        repo.git(&["add", "--", ".apk2/policy.toml"]);
+        repo.git(&["commit", "-qm", "Configure owner identity"]);
+        repo
     }
 
     fn new_in(parent: &Path) -> Self {
@@ -357,7 +367,7 @@ fn check_and_view_leave_the_checkout_index_and_refs_unchanged() {
 
 #[test]
 fn decide_records_the_owner_decision_and_next_step_for_a_new_process() {
-    let repo = Repo::new();
+    let repo = Repo::with_owner_policy();
     let old = repo.task("view", &[]);
     expect_code(&old, 0);
     assert!(String::from_utf8_lossy(&old.stdout).contains("Owner decides F1–F9"));
@@ -398,7 +408,7 @@ fn decide_records_the_owner_decision_and_next_step_for_a_new_process() {
 
 #[test]
 fn decide_rejects_invalid_notes_or_values_and_never_updates_index_or_refs() {
-    let repo = Repo::new();
+    let repo = Repo::with_owner_policy();
     let invalid = CONTENT.replace("## Decisions", "## Unknown");
     repo.write(&invalid);
     let [_, index, refs] = repo.git_state();
@@ -497,7 +507,7 @@ fn task_accepts_an_explicit_root_from_outside_a_repository() {
 
 #[test]
 fn s5b_decide_replaces_in_place_and_can_change_only_the_next_step() {
-    let repo = Repo::new();
+    let repo = Repo::with_owner_policy();
     let note = repo.0.join(NOTE);
     let initial = fs::read(&note).unwrap();
     let mut args = DECISION.to_vec();

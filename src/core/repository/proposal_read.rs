@@ -17,6 +17,33 @@ pub struct ProposalRef {
 }
 
 impl Git<'_> {
+    /// Newest committer date first, then ascending ref name.
+    pub fn archived_proposals(&self) -> io::Result<Vec<(String, String)>> {
+        let listing = self.output(
+            self.command().args([
+                "for-each-ref",
+                "--sort=refname",
+                "--sort=-committerdate",
+                "--format=%(refname:lstrip=3)%00%(objectname)",
+                "refs/apk2/merged/",
+            ]),
+            "for-each-ref",
+        )?;
+        listing
+            .split(|&byte| byte == b'\n')
+            .filter(|line| !line.is_empty())
+            .map(|line| {
+                let (name, oid) = split_entry(line, 0)?;
+                Ok((
+                    std::str::from_utf8(name)
+                        .map_err(io::Error::other)?
+                        .to_owned(),
+                    object_id(oid)?,
+                ))
+            })
+            .collect()
+    }
+
     pub fn proposal_refs(&self) -> io::Result<Vec<ProposalRef>> {
         let listing = self.output(
             self.command().args([

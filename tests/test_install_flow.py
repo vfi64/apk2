@@ -87,7 +87,7 @@ class PackagedInstallFlow(unittest.TestCase):
                              [{"name": "unit", "exit": 1}])
             checker.write_text(valid_check, encoding="utf-8")
             result(first, ["task", "decide", "--decision", "Run the fixture", "--reason", "Owner selected it",
-                           "--by", "Owner", "--evidence", "Test decision", "--next", "Review the record"])
+                           "--by", "example", "--evidence", "Test decision", "--next", "Review the record"])
             before_view = apk(first, ["task", "view"])
             self.assertIn("proposed — Run the fixture", before_view)
             final = result(first, proposal(first, "pilot", "record.txt", "TASK.md"))
