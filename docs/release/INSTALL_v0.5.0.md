@@ -28,7 +28,7 @@ In an already initialized repository:
 - The line “After `apk2 sync`, set the next step with `apk2 task decide --next` before further work.” is removed.
 - The line “Use the owner's login in `--by` only for what the owner said; record your own assumptions with `--by agent`.” is added.
 
-Diese Änderung kommt per Owner-Proposal ins Repo, weil `init` vorhandene Dateien überspringt. Eine von `init` neu angelegte `.gitignore` muss ebenfalls per Proposal eingecheckt werden. `--by` verlangt den Owner-Login so, wie er in der Identität der Policy steht (Kleinschreibung).
+Add this change to `.apk2/AGENT_RULES.md` through an owner proposal, because `apk2 init` skips existing files. A `.gitignore` newly created by `apk2 init` must also be checked in through a proposal. `--by` requires the owner login exactly as it appears in the identity of the committed policy (lowercase).
 
 The `apk2 state` section of `apk2 task view` takes precedence over the note's next step. Merged proposals are archived by `apk2 sync`. When the accepted task note has not changed, `task view` says that the task waits for the owner's next task. Agent assumptions are marked in the view until the owner confirms them by merging.
 
